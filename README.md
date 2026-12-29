@@ -53,6 +53,7 @@ export APPLE_DEVELOPMENT_TEAM=ABCDE12345   # your team's id
 npm run ios:init       # makes src-tauri/gen/apple, with iCloud, the icon and the privacy manifest
 npm run ios:open       # once: under Signing & Capabilities, check the team and that both containers are ticked
 npm run deploy:ios     # build and install; -- --device "Name", or -- --device all
+npm run deploy:ipad    # Ennous's script: build with pnpm, install on the iPad on this Wi-Fi, check it arrived; -- --dry-run
 ```
 
 `npm run tauri ios dev` runs it with live reload. `npm run ios:init -- --no-icloud` makes a project a free Apple ID can sign; items then stay on the device.
