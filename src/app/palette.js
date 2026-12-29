@@ -8,6 +8,8 @@ import { shortcutText } from "../ui/shortcut-text.js";
 import { ICON_CHEVRON_LEFT, iconButton } from "../ui/icons.js";
 import { showImportToast as toast } from "../editor/import-toast.js";
 import { readStyleFile, withImported } from "./styles.js";
+import { toggleCampfire } from "../campfire/campfire.js";
+import { isCampfireOn } from "../campfire/campfire-store.js";
 
 export function createPalette(state, session, actions, shell) {
   let up = null;
@@ -137,7 +139,7 @@ export function createPalette(state, session, actions, shell) {
       some && { label: "Duplicate", group: "This item", also: "copy", run: async () => { const it = await actions.current(); if (it) await actions.duplicate(it); } },
       item?.kind === "notebook" && { label: "Rename…", group: "This item", run: () => actions.rename(item) },
       some && doc && { label: "Copy text", group: "This item", also: "clipboard markdown", run: actions.copy },
-      some && doc && !!navigator.share && { label: "Share…", group: "This item", run: actions.share },
+      some && (doc ? !!navigator.share : true) && { label: doc || shell.isTouch ? "Share…" : "Export…", group: "This item", also: "share export picture image png jpg pdf notebook save selection", run: actions.share },
 
       { label: "New doc", group: "New", key: s.shortcutNewFile, run: say("new-doc") },
       { label: "New notebook", group: "New", key: s.shortcutNewNotebook, also: "draw sketch canvas", run: say("new-notebook") },
@@ -149,6 +151,7 @@ export function createPalette(state, session, actions, shell) {
         ? { label: "End Ratchet", group: "Writing", run: () => state.stopRatchet() }
         : { label: "Ratchet…", group: "Writing", more: true, also: "forward only no delete timer", run: () => show(ratchetStep()) }),
       doc && mode("Private mode", state.privateMode, () => state.togglePrivate(), s.shortcutTogglePrivate, "hide blackout"),
+      mode("Campfire Cursor", isCampfireOn(state), () => toggleCampfire(state), "", "light glow dark"),
       doc && { label: s.wordCountVisible ? "Hide the word count" : "Show the word count", group: "Writing", key: s.shortcutToggleWordCount, run: () => state.updateSettings({ wordCountVisible: !s.wordCountVisible }) },
       !shell.isTouch && { label: state.isFullscreen ? "Leave full screen" : "Full screen", group: "Writing", key: s.shortcutOpenFullscreen, run: () => state.toggleFullscreen() },
 

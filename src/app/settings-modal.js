@@ -10,6 +10,8 @@ import { ICON_CLOSE, iconButton } from "../ui/icons.js";
 import { openDialog } from "../ui/dialog.js";
 import { shortcutKeyFromEvent } from "../shortcuts.js";
 import { shortcutText } from "../ui/shortcut-text.js";
+import { beginCampfire, endCampfire } from "../campfire/campfire.js";
+import { campfireAvailable, isCampfireOn, LIMITS, readCampfireOptions, saveCampfireOptions } from "../campfire/campfire-store.js";
 
 const TABS = [["general", "General"], ["editor", "Editor"], ["styles", "Styles"], ["shortcuts", "Shortcuts"]];
 
@@ -23,13 +25,12 @@ export function installSettings(state, shell, palette) {
     if (dialog) { showTab(); return; }
     if (shell.isTouch) document.activeElement?.blur?.();
     dialog = openDialog({
-      title: "Settings", cancelLabel: null, tall: true, light: true, width: 640, className: "jot-settings",
+      title: "Settings", cancelLabel: "Close", tall: true, light: true, width: 640, className: "jot-settings",
       head: `${segmented({ options: TABS, value: tab, label: "Settings", attrs: { "data-tabs": true } })}${iconButton(ICON_CLOSE, "Close", { attrs: "data-close" })}`,
       body: `<div class="jot-settings-page"></div>`,
       onClose: () => { endPage?.(); endPage = null; dialog = null; },
     });
     const { el } = dialog;
-    el.querySelector(".ui-dialog-foot").remove();
     el.querySelector("[data-close]").addEventListener("click", () => dialog.cancel());
     el.querySelector(".ui-dialog-head").addEventListener("click", (e) => {
       const b = e.target.closest("[data-value]");
@@ -50,6 +51,7 @@ export function installSettings(state, shell, palette) {
     if (tab === "styles") endPage = mountStyles(page, state, palette);
     else if (tab === "shortcuts") endPage = mountShortcuts(page);
     else mountRows(page, tab === "general" ? general() : editing());
+    if (tab === "editor") mountCampfire(page);
   }
 
   const group = (label, ...rows) => `<section class="ui-section">${label ? `<h3 class="ui-label">${label}</h3>` : ""}${rows.filter(Boolean).join("")}</section>`;
@@ -72,7 +74,7 @@ export function installSettings(state, shell, palette) {
       unsupported: "Not available in this build. What is here stays on this device.",
     }[cloud];
     return [
-      group("", row({ label: "iCloud", control: "", help: sync })),
+      group("iCloud", `<p class="ui-help">${sync}</p>`),
       group("When Jot opens",
         choose("onOpen", "Start with", [["new", "New doc"], ["last", "Last item"], ["inbox", "Inbox"]]),
         pick("newAfterMinutes", "Also after being away", [[0, "Every time"], [1, "1 minute"], [5, "5 minutes"], [30, "30 minutes"], [-1, "Never"]], "A doc nothing is written in is never kept.")),
@@ -91,6 +93,7 @@ export function installSettings(state, shell, palette) {
         amount("focusModeOpacity", "Dimmed text", { min: 0.1, max: 0.9, step: 0.05 }, "%"),
         amount("zenFocusFontSize", "Zen text size", { min: 16, max: 60, step: 1 }, "px"),
         pick("zenFocusWindow", "Zen lines in focus", [[1, "1"], [3, "3"], [5, "5"], [7, "7"]])),
+      campfire(),
       group("Typewriter",
         turn("typewriterMode", "Typewriter scrolling", "The line you are on stays where it is, and the page moves."),
         amount("typewriterLineOpacity", "Its line", { min: 0, max: 0.5, step: 0.01 }, "%")),
@@ -100,6 +103,44 @@ export function installSettings(state, shell, palette) {
       group("Notebooks",
         pick("notebookBackgroundPattern", "Background", [["blank", "Plain"], ["dot-grid", "Dots"], ["grid", "Grid"], ["lined", "Lines"]], "For a new one. Each keeps its own after that.")),
     ].join("");
+  }
+
+  // ---- Campfire Cursor ----
+  // Its options are one setting, and whether it is lit isn't a setting at
+  // all: it goes out when Jot closes. Lit, it burns as they are changed.
+  const FIRE = {
+    baseOpacity: ["Unlit text", 0.005, (v) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`],
+    brightness: ["Brightness", 0.05, (v) => `${Math.round(v * 100)}%`],
+    range: ["Reach, in lines", 0.5, (v) => String(v)],
+  };
+  function campfire() {
+    const o = readCampfireOptions(s());
+    const can = campfireAvailable(s());
+    const sliders = Object.entries(FIRE).map(([key, [label, step, show]]) => row({
+      label, className: "is-form", for: `fire-${key}`,
+      control: slider({ id: `fire-${key}`, min: LIMITS[key][0], max: LIMITS[key][1], step, value: o[key], text: show(o[key]), attrs: { "data-fire": key } }),
+    }));
+    return group("Campfire Cursor",
+      row({
+        label: "On", for: "fire-on", control: switchBox("fire-on", isCampfireOn(state), { disabled: !can }),
+        help: can ? "Only the text round the caret is lit." : "Only the text round the caret is lit. It needs a Block, Underline or Thick Line caret, which you choose in Styles.",
+      }),
+      ...sliders,
+      row({ label: "Light only the line you are on", for: "fire-currentLine", control: switchBox("fire-currentLine", o.currentLine, { "data-fire": "currentLine" }) }),
+      row({ label: "In the caret's colour", for: "fire-matchCursor", control: switchBox("fire-matchCursor", o.matchCursor, { "data-fire": "matchCursor" }) }));
+  }
+  function mountCampfire(page) {
+    page.addEventListener("input", (e) => {
+      const { target } = e;
+      if (target.id === "fire-on") { if (target.checked) beginCampfire(state, readCampfireOptions(s())); else endCampfire(state); return; }
+      const key = target.dataset.fire;
+      if (!key) return;
+      const value = target.type === "checkbox" ? target.checked : Number(target.value);
+      if (target.type === "range") target.nextElementSibling.textContent = FIRE[key][2](value);
+      const options = { ...readCampfireOptions(s()), [key]: value };
+      if (isCampfireOn(state)) beginCampfire(state, options);
+      else void saveCampfireOptions(state, options);
+    });
   }
 
   const numbers = new Set(["newAfterMinutes", "zenFocusWindow"]);
@@ -187,6 +228,9 @@ export function installSettings(state, shell, palette) {
       const live = list.querySelector(`[data-shortcut="${recording}"]`);
       live.classList.add("recording");
       live.textContent = "Press keys… (⌫ for none)";
+      // Or the dialog has the keys: a click doesn't focus a button in WebKit.
+      live.dataset.ownKeys = "Enter Escape";
+      live.focus();
       document.addEventListener("keydown", onKey, true);
     });
     page.querySelector("input").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); draw(); });

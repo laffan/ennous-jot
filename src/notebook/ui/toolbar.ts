@@ -1,7 +1,7 @@
 /* The notebook toolbar: Ennous's (its notebook/ui/toolbar.ts), without
- * split, grab and bookmarks. One bar, grouped by what the tools are for:
- * choose (select, lasso), add (text, drag area, brainstorm), draw (the
- * brush, the highlighter, slice, erase), and the layers at its end.
+ * split, grab, bookmarks and layers. One bar, grouped by what the tools are
+ * for: choose (select, lasso), add (text, drag area, brainstorm), and draw
+ * (the brush, the highlighter, slice, erase).
  * drawing/tool-panel.ts adds the grip, the lasso and the drawing tools,
  * finding their places by `data-nb-tool` and `data-nb-end`.
  *
@@ -15,7 +15,6 @@ import type { Tool } from "../types";
 import { h } from "./dom-helpers";
 import { visibleInsets } from "./visible-insets";
 import { toolButton } from "./tool-button";
-import { createLayersPanel } from "../drawing/layers-panel";
 
 interface ToolDef { iconName: string; label: string; tool: Tool | "brainstorm"; shortcut: string }
 
@@ -57,7 +56,8 @@ export function createToolbar(state: DrawingState): HTMLElement {
     return btn;
   }
 
-  const end = h("hr");
+  // Where createDrawingToolPanel puts the drawing tools.
+  const end = h("span", { attrs: { hidden: "" } });
   end.dataset.nbEnd = "";
   const container = h("div", {
     cls: "notebook-toolbar ui ui-float ui-bar",
@@ -65,7 +65,6 @@ export function createToolbar(state: DrawingState): HTMLElement {
     children: [
       ...TOOLS.flatMap((def) => (GROUP_STARTS.has(def.tool) ? [h("hr"), makeBtn(def)] : [makeBtn(def)])),
       end,
-      createLayersPanel(state).root,
     ],
   });
 

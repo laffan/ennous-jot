@@ -17,6 +17,9 @@ const PENS = {
 };
 const PEN_SEEN = "jot.pencil";
 const VIEWS = "jot.views";
+/** There is no list of layers here, so one that was hidden or locked where
+ *  there is shows, and can be drawn on. */
+const openLayers = (layers) => layers?.map((l) => ({ ...l, hidden: false, locked: false }));
 
 export async function createNotebookHalf(state, schedule) {
   const container = document.getElementById("notebook-container");
@@ -124,6 +127,7 @@ export async function createNotebookHalf(state, schedule) {
       locked = !!opts.locked;
       background = null;
       body = null;
+      text = content; // never the last one's, whenever it is asked for
       container.classList.remove("hidden");
       const s = state.settings;
       const shortcuts = Object.fromEntries(Object.entries(s).filter(([key]) => key.startsWith("shortcutNb")));
@@ -131,7 +135,7 @@ export async function createNotebookHalf(state, schedule) {
       const found = decodeNotebookContent(content);
       if (!found && content.trim()) { locked = true; text = content; mounting = false; throw new Error("This notebook couldn't be read. It is left as it is."); }
       if (found) {
-        canvas.loadShapes(found.shapes, found.layers, undefined, { splits: found.splits, proof: found.proof || null, bookmarks: found.bookmarks, flowEdges: found.flowEdges });
+        canvas.loadShapes(found.shapes, openLayers(found.layers), undefined, { splits: found.splits, proof: found.proof || null, bookmarks: found.bookmarks, flowEdges: found.flowEdges });
         const view = views().find(([id]) => id === opts.id)?.[1] || found.camera;
         if (view) {
           canvas.state.camera = { ...view };
@@ -174,7 +178,7 @@ export async function createNotebookHalf(state, schedule) {
       const found = decodeNotebookContent(content);
       if (!canvas || !found) return;
       mounting = true;
-      canvas.mirrorContent({ ...found, bookmarks: Array.isArray(found.bookmarks) ? found.bookmarks : undefined, proof: found.proof || null });
+      canvas.mirrorContent({ ...found, layers: openLayers(found.layers), bookmarks: Array.isArray(found.bookmarks) ? found.bookmarks : undefined, proof: found.proof || null });
       if (found.background) { background = { ...found.background }; dressPage(); }
       await Promise.resolve();
       body = null;

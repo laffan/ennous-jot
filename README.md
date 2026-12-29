@@ -6,9 +6,9 @@ Items are Ennous's own: docs are Markdown, notebooks are `.ennousnote`, styles a
 
 ## What is in it
 
-- **The list:** Inbox, with pinned items on top; Archive; Trash. On a touch screen, swipe a row to archive or pin it, and hold it for the rest. Search looks in the text as well.
-- **Docs:** Ennous's editor with its shortcuts, focus mode, Zen Focus, typewriter scrolling, Ratchet and private mode.
-- **Notebooks:** Ennous's canvas and toolbar with one brush and one highlighter, and without split, grab and bookmarks.
+- **The list:** Inbox, with pinned items on top; Archive; Trash. Swipe a row to archive or pin it, with a finger or on a trackpad; hold it, or right-click, for the rest. Search looks in the text as well.
+- **Docs:** Ennous's editor with its shortcuts, focus mode, Zen Focus, Campfire Cursor, typewriter scrolling, Ratchet and private mode. Their options are in Settings → Editor.
+- **Notebooks:** Ennous's canvas and toolbar with one brush and one highlighter, and without split, grab, bookmarks and layers. **Share…** in the palette (**Export…** on a Mac) makes a PNG, JPG, PDF or `.ennousnote` of what is selected, what is on screen, or everything.
 - **Styles:** choose, import, duplicate; edit text, headings and caret. Whatever else a style has (background, effects) is drawn, and is edited in Ennous.
 - **The palette** (⌘P, or the middle button on a phone) has every command, and finds items.
 
@@ -106,5 +106,7 @@ npm run test:rust      # the library, on any system
 ```
 
 The browser tests need Playwright: `npm i --no-save playwright && npx playwright install chromium`, or `JOT_PLAYWRIGHT_MODULE`.
+
+**Trackpads on an iPad** need the window scene in `src-tauri/Info.ios.plist`: without one, scrolling is sideways in landscape. `npm run deploy:ios` says so if a build has lost it.
 
 **Not verified here.** This was written without a Mac. The Rust type-checks for macOS and iOS and is tested on Linux; the page is tested in Chromium at Mac, iPad and iPhone sizes. The Swift plugin type-checks against stand-ins for UIKit, not the real SDK; nothing has been signed, and two devices have not shared a library over iCloud. Those are the first things to try.

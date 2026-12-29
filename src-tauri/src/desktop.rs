@@ -111,6 +111,17 @@ pub fn set_summon_shortcut(app: AppHandle, shortcut: String) -> Result<(), Strin
         .map_err(|e| e.to_string())
 }
 
+/// What a notebook was exported as, where the save dialog said. The kinds of
+/// file it can be are the only ones written.
+#[tauri::command]
+pub async fn write_binary_file(path: PathBuf, bytes: Vec<u8>) -> Result<(), String> {
+    let kind = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+    if !path.is_absolute() || !["png", "jpg", "jpeg", "pdf", "ennousnote"].contains(&kind.as_str()) {
+        return Err(format!("{} isn't a notebook export.", path.display()));
+    }
+    std::fs::write(&path, bytes).map_err(|e| format!("Couldn't write {}: {e}", path.display()))
+}
+
 /// Tell the page when a file in the library changes, whoever changed it.
 pub fn watch(app: &AppHandle, root: &Path) {
     static WATCHER: Mutex<Option<(PathBuf, notify::RecommendedWatcher)>> = Mutex::new(None);

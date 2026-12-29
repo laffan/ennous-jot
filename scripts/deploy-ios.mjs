@@ -39,6 +39,16 @@ function build() {
   return fresh[0];
 }
 
+/** Without its window scene, trackpad scrolling is sideways on an iPad. The
+ *  project's own Info.plist can lose what src-tauri/Info.ios.plist says. */
+function checkScene(app) {
+  const info = JSON.parse(run("plutil", ["-convert", "json", "-o", "-", join(app, "Info.plist")]));
+  const [scene] = info.UIApplicationSceneManifest?.UISceneConfigurations?.UIWindowSceneSessionRoleApplication ?? [];
+  if (scene?.UISceneDelegateClassName !== "TaoSceneDelegate" || !info.UIApplicationSupportsIndirectInputEvents) {
+    console.warn("! This build doesn't have the window scene from src-tauri/Info.ios.plist, so a trackpad will scroll sideways in landscape. `npm run ios:init` makes the project again.");
+  }
+}
+
 function deploy({ device, ipa }, dir) {
   // The result goes to a file: Xcode's progress would be mixed into it.
   const devicectl = (args, timeout = 20) => {
@@ -69,6 +79,7 @@ function deploy({ device, ipa }, dir) {
   run("ditto", ["-x", "-k", from, dir]);
   const app = readdirSync(join(dir, "Payload")).find((f) => f.endsWith(".app"));
   if (!app) throw new Error(`There is no app in ${from}.`);
+  checkScene(join(dir, "Payload", app));
   for (const { name, udid } of chosen) {
     console.log(`▸ Installing on ${name}…`);
     devicectl(["device", "install", "app", "--device", udid, join(dir, "Payload", app)], 180);

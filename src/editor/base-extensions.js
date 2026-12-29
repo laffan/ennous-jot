@@ -38,6 +38,7 @@ import { createFoldArrowPlugin } from "./fold-arrow.js";
 import { createRatchetExtensions } from "./ratchet.js";
 import { createFootnotePlugin } from "./plugins/footnotes.js";
 import { createFocusModePlugin } from "./plugins/focus-mode.js";
+import { createCampfirePlugin } from "./plugins/campfire.js";
 import { createPrivacyExtensions } from "./plugins/private-mode.js";
 import { createCalloutPlugin } from "./plugins/callouts.js";
 import { createHorizontalRulePlugin } from "./plugins/horizontal-rule.js";
@@ -133,6 +134,7 @@ export function createBaseExtensions(state, onChange, { main = false, extra = []
     shortcutComp.of(buildShortcutExtension(state)),
     createPrivacyExtensions(state),
     createFocusModePlugin(state),
+    createCampfirePlugin(),
     createCalloutPlugin(),
     createHorizontalRulePlugin(),
     createFootnotePlugin(state),

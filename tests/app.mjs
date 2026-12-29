@@ -6,7 +6,9 @@
  */
 /* global localStorage, __jot */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import JSZip from "jszip";
 import { createServer } from "vite";
 
 const { chromium, devices } = createRequire(import.meta.url)(process.env.JOT_PLAYWRIGHT_MODULE || "playwright");
@@ -74,6 +76,19 @@ async function swipe(page, id, by) {
   for (let i = 1; i <= 8; i++) await send("touchMove", from + (by * i) / 8);
   await send("touchEnd");
   await page.waitForTimeout(500);
+}
+
+/** Two fingers on a trackpad: `by` in steps, and then the glide. */
+async function trackpad(page, id, by, { down = 0, glide = [] } = {}) {
+  const box = await page.item(id).boundingBox();
+  // From inside the page: over the wire, a busy machine leaves gaps between
+  // them that say the fingers have left.
+  await page.evaluate(async ({ x, y, steps }) => {
+    for (const [deltaX, deltaY] of steps) {
+      document.elementFromPoint(x, y).dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      await new Promise((r) => { setTimeout(r, 14); });
+    }
+  }, { x: box.x + box.width / 2, y: box.y + box.height / 2, steps: [...Array.from({ length: 10 }, () => [-by / 10, down / 10]), ...glide.map((g) => [g, 0])] });
 }
 
 const tests = {
@@ -246,6 +261,34 @@ const tests = {
     return page;
   },
 
+  async "swiping a row on a trackpad"() {
+    const page = await open();
+    const place = async (id) => { await page.waitForTimeout(450); return (await page.db()).items[id].place; };
+    // Short: shown while it lasts, and nothing comes of it.
+    await trackpad(page, "aaaaaaa3", -50);
+    assert.match(await page.locator(".jot-row-under").innerText(), /Archive/);
+    assert.equal(await place("aaaaaaa3"), "inbox");
+    assert.equal(await page.locator(".jot-row-under").count(), 0);
+    // Out past the mark and back again.
+    await trackpad(page, "aaaaaaa3", -150);
+    await trackpad(page, "aaaaaaa3", 130);
+    assert.equal(await place("aaaaaaa3"), "inbox");
+    // Down the list, however it wavers.
+    await trackpad(page, "aaaaaaa3", -90, { down: 200 });
+    assert.equal(await place("aaaaaaa3"), "inbox");
+    await trackpad(page, "aaaaaaa3", -150);
+    assert.equal(await place("aaaaaaa3"), "archive");
+    // Done while it is still coasting, and the coasting takes no other row.
+    await trackpad(page, "aaaaaaa2", 150, { glide: Array.from({ length: 40 }, (_, i) => -14 * 0.9 ** i) });
+    assert.equal((await page.db()).items.aaaaaaa2.place, "pinned");
+    assert.equal(await place("aaaaaaa1"), "pinned");
+    assert.equal(await page.locator(".jot-row-under").count(), 0);
+    // A click after one still opens the row.
+    await page.item("aaaaaaa2").click();
+    await page.waitForFunction(() => __jot.session.openId === "aaaaaaa2");
+    return page;
+  },
+
   async "press and hold on a phone"() {
     const page = await open(PHONE);
     await page.tap('#bar [data-do="toggle-sidebar"]');
@@ -268,7 +311,7 @@ const tests = {
     await page.locator(".notebook-toolbar").waitFor();
     assert.equal(newest(await page.kept()).length, 0);
     const labels = await page.locator(".notebook-toolbar button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
-    assert.ok(!labels.some((l) => /split|grab|bookmark/i.test(l)), labels.join());
+    assert.ok(!labels.some((l) => /split|grab|bookmark|layer/i.test(l)), labels.join());
     assert.equal(labels.filter((l) => /brush|highlighter/i.test(l)).length, 2);
     await page.waitForTimeout(300);
     await page.mouse.move(450, 300);
@@ -288,6 +331,87 @@ const tests = {
     await page.item("aaaaaaa2").click();
     await page.waitForFunction(() => __jot.state.surface === "doc");
     assert.equal((await page.kept()).items[made.id].modified, made.modified);
+    return page;
+  },
+
+  async "a layer that was hidden or locked in Ennous can be reached"() {
+    const shape = (id, layerId) => ({ id, type: "text", text: id, position: { x: 100, y: 100 }, fontSize: 16, color: "#000000", maxWidth: 160, layerId });
+    const content = JSON.stringify({ format: "ennousnote", version: 1, layers: [{ id: "l1", name: "One", hidden: true, locked: false }, { id: "l2", name: "Two", hidden: false, locked: true }], shapes: [shape("a", "l1"), shape("b", "l2")] });
+    const page = await open({}, { items: { ...SEED, ...Object.fromEntries([row("bbbbbbb1", "notebook", "inbox", content, "Layers")]) } });
+    await page.item("bbbbbbb1").click();
+    await page.waitForFunction(() => __jot.session.canvas);
+    assert.deepEqual(await page.evaluate(() => __jot.session.canvas.state.layers.map((l) => [l.id, l.hidden, l.locked])), [["l1", false, false], ["l2", false, false]]);
+    assert.equal(JSON.parse((await page.kept()).items.bbbbbbb1.content).shapes.length, 2);
+    return page;
+  },
+
+  async "a notebook is shared, the selection first"() {
+    const text = (id, x) => ({ id, type: "text", text: id, position: { x, y: 300 }, fontSize: 16, color: "#000000", maxWidth: 160, layerId: "l1" });
+    const content = JSON.stringify({ format: "ennousnote", version: 1, camera: { x: 0, y: 0, zoom: 1 }, layers: [{ id: "l1", name: "One", hidden: false, locked: false }], shapes: [text("left", 100), text("right", 400)] });
+    const page = await open({}, { items: { ...SEED, ...Object.fromEntries([row("bbbbbbb1", "notebook", "inbox", content, "Two words")]) } });
+    await page.item("bbbbbbb1").click();
+    await page.waitForFunction(() => __jot.session.canvas);
+    const areas = () => page.locator('[data-group="scope"] button:visible').evaluateAll((all) => all.map((b) => (b.getAttribute("aria-pressed") === "true" ? `[${b.textContent}]` : b.textContent)));
+    await command(page, "export");
+    await page.locator(".notebook-export").waitFor();
+    assert.deepEqual(await areas(), ["[What's on screen]", "Everything"]);
+    await page.keyboard.press("Escape");
+    // With the page's own select tool, and through the palette.
+    await page.keyboard.press("1");
+    const box = await page.locator("#notebook-container").boundingBox();
+    await page.mouse.click(box.x + 115, box.y + 310);
+    assert.deepEqual(await page.evaluate(() => [...__jot.session.canvas.state.selectedIds]), ["left"]);
+    await command(page, "export");
+    await page.locator(".notebook-export").waitFor();
+    assert.deepEqual(await areas(), ["[Selection]", "What's on screen", "Everything"]);
+    await page.getByRole("button", { name: "Notebook", exact: true }).click();
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export", exact: true }).click()]);
+    assert.equal(file.suggestedFilename(), "Two words.ennousnote");
+    const zip = await JSZip.loadAsync(readFileSync(await file.path()));
+    assert.deepEqual(JSON.parse(await zip.file("data.json").async("string")).shapes.map((s) => s.id), ["left"]);
+    // A picture, and a PDF.
+    for (const [format, start] of [["PNG", "\x89PNG"], ["PDF", "%PDF"]]) {
+      await command(page, "export");
+      await page.getByRole("button", { name: format, exact: true }).click();
+      const [got] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export", exact: true }).click()]);
+      assert.equal(readFileSync(await got.path()).subarray(0, 4).toString("latin1"), start);
+      await page.locator(".notebook-export").waitFor({ state: "detached" });
+    }
+    assert.deepEqual(JSON.parse((await page.kept()).items.bbbbbbb1.content).shapes, JSON.parse(content).shapes);
+    return page;
+  },
+
+  async "Campfire Cursor, and its options in Settings"() {
+    const page = await open();
+    const fire = () => page.evaluate(() => ({ on: document.body.classList.contains("campfire-on"), at: document.querySelector("#editor-container .cm-content").style.getPropertyValue("--cf-vis"), reach: document.documentElement.style.getPropertyValue("--cf-range") }));
+    await page.item("aaaaaaa2").click();
+    await page.waitForFunction(() => __jot.session.openId === "aaaaaaa2");
+    await command(page, "campfire");
+    await page.waitForTimeout(400);
+    assert.deepEqual(await fire(), { on: true, at: "1", reach: "4" });
+    // It goes on burning in the next doc.
+    await page.item("aaaaaaa3").click();
+    await page.waitForFunction(() => __jot.session.openId === "aaaaaaa3");
+    await page.waitForTimeout(100);
+    assert.equal((await fire()).at, "1");
+    await page.keyboard.press("Control+,");
+    await page.locator('[data-tabs] [data-value="editor"]').click();
+    assert.ok(await page.locator("#fire-on").isChecked());
+    await page.locator("#fire-range").fill("8");
+    assert.equal((await fire()).reach, "8");
+    await page.locator("#fire-on").click();
+    await page.waitForTimeout(500);
+    assert.ok(!(await fire()).on);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".jot-settings").count(), 0);
+    await page.waitForTimeout(700);
+    assert.equal((await page.db()).stores.settings.campfire.range, 8);
+    // The system's caret gives no light, and Settings says so.
+    const phone = await open(PHONE);
+    await phone.evaluate(() => __jot.state.emit("open-settings", "editor"));
+    assert.ok(await phone.locator("#fire-on").isDisabled());
+    page.errors.push(...phone.errors);
+    await phone.context().close();
     return page;
   },
 

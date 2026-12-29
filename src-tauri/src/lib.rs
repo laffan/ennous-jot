@@ -62,6 +62,8 @@ pub fn run() {
             commands::set_native_selection_tint,
             #[cfg(desktop)]
             desktop::set_summon_shortcut,
+            #[cfg(desktop)]
+            desktop::write_binary_file,
         ])
         .build(tauri::generate_context!())
         .expect("Ennous Jot couldn't start")

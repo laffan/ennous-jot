@@ -172,6 +172,8 @@ export function createSession(state, editor, library) {
     get isBlank() { return !open.id && open.kind === "doc" && !bodyNow().trim(); },
     itemOf,
     body: bodyNow,
+    /** The open notebook's canvas. */
+    get canvas() { return open.kind === "notebook" ? notebook?.canvas : null; },
 
     /** An empty Doc, or one with `text` in it. */
     newDoc({ text = "", focus = true } = {}) {

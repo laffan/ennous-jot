@@ -64,9 +64,18 @@ export function createActions(state, session) {
       if (session.kind !== "doc") return;
       try { await copyText(session.body()); toast("Copied"); } catch (e) { failed(e); }
     },
+    /** A Doc's text goes as it is. A notebook asks what as, and how much
+     *  of it: what is selected, when something is. */
     async share() {
-      if (session.kind !== "doc") return;
-      await navigator.share({ text: session.body() }).catch((e) => { if (e?.name !== "AbortError") failed(e); });
+      const { canvas } = session;
+      if (!canvas) {
+        await navigator.share({ text: session.body() }).catch((e) => { if (e?.name !== "AbortError") failed(e); });
+        return;
+      }
+      try {
+        const { openNotebookExportModal } = await import("../sidebar/notebook-export-modal.js");
+        await openNotebookExportModal({ canvas, name: state.item?.title || "Notebook" });
+      } catch (e) { failed(e); }
     },
     /** Send a copy to a desk, then do what the settings say with it. */
     async send(item, desk) {

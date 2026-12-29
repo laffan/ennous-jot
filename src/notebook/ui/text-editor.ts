@@ -7,6 +7,7 @@ import type { DrawingState } from "../state";
 import { FONT_FAMILY, LINE_HEIGHT_RATIO } from "../types";
 import { canvasToScreen } from "../utils";
 import { attachTextFocusMode } from "./text-focus-mode";
+import { attachTextCampfire } from "./text-campfire";
 import { h } from "./dom-helpers";
 
 /**
@@ -61,6 +62,8 @@ export function createTextEditor(state: DrawingState): HTMLElement {
   container.appendChild(textarea);
   // Focus mode (⌘S): sentence dimming and the typing veil (text-focus-mode.ts).
   const focusMode = attachTextFocusMode(state, container, textarea);
+  // Campfire Cursor: the text lit only round the caret (text-campfire.ts).
+  const campfire = attachTextCampfire(state, container, textarea);
   // When a caller (e.g. the Zotero search modal) wants to temporarily
   // steal focus without triggering the commit-on-blur flow, they flip
   // `commitSuspended = true` and restore it when done.
@@ -186,6 +189,7 @@ export function createTextEditor(state: DrawingState): HTMLElement {
     if (!state.editingText) {
       textarea.style.display = "none";
       focusMode.sync();
+      campfire.sync();
       if (_activeNotebookTextEditor === handle) setActiveHandle(null);
       commitSuspended = false;
       return;
@@ -260,6 +264,7 @@ export function createTextEditor(state: DrawingState): HTMLElement {
     }
     textarea.style.height = measureDiv.scrollHeight + "px";
     focusMode.sync(resolvedColor);
+    campfire.sync();
 
     // Focus now *and* after a beat. The immediate call is for iOS: a
     // focus() only raises the on-screen keyboard while the tap that asked

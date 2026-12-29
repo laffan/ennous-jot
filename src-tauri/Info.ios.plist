@@ -22,6 +22,30 @@
   <!-- Status bar text follows the style, through the view controller. -->
   <key>UIViewControllerBasedStatusBarAppearance</key>
   <true/>
+  <!-- On an iPad in landscape, a trackpad scrolled across when it should
+       scroll down, and down for across: an app started the old way, without
+       a window scene, is told of the pointer in portrait's axes. So Jot says
+       it has one window, with tao's own scene delegate, which passes links
+       on too. (Snorkle's fix.) -->
+  <key>UIApplicationSupportsIndirectInputEvents</key>
+  <true/>
+  <key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+      <key>UIWindowSceneSessionRoleApplication</key>
+      <array>
+        <dict>
+          <key>UISceneConfigurationName</key>
+          <string>Default Configuration</string>
+          <key>UISceneDelegateClassName</key>
+          <string>TaoSceneDelegate</string>
+        </dict>
+      </array>
+    </dict>
+  </dict>
   <!-- On iPad, an ordinary resizable window rather than full screen only. -->
   <key>UIRequiresFullScreen</key>
   <false/>

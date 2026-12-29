@@ -390,6 +390,9 @@ export class NotesCanvas {
   }
 
   getShapes(): Shape[] { return this.state.shapes; }
+  // What notebook-export.ts draws from.
+  getImageCache(): Map<string, HTMLImageElement> { return this.images.cache; }
+  getDrawingLayer() { return this.drawingLayer; }
 
   /** A stroke is being drawn: nothing is written to disk until it ends. */
   isStrokeInFlight(): boolean { return this.drawingLayer.hasActiveStroke(); }

@@ -1,0 +1,60 @@
+/* Campfire Cursor — the text lit only round the caret (editor/plugins/
+   campfire.js places the light; campfire/campfire.js sets the options
+   on the root as --cf-base, --cf-peak, --cf-plateau, --cf-mid and
+   --cf-range). Only the characters are lit — the mask is on the text,
+   and nothing is drawn behind it.
+
+   The mask is three layers, composited bottom-up: the oval of light
+   round the caret (full at its middle, out at its rim); clipped by the
+   caret's line band (with Current line only — otherwise the band is the
+   whole content); then the base opacity added everywhere; then, on top,
+   a uniform layer of 1 − --cf-in, which lets the whole text through
+   while the campfire is lit or put out: campfire/campfire.js steps
+   --cf-in 0 → 1 over 300 ms on the way in and back on the way out, so
+   the dark comes down and lifts rather than cutting. Only a surface
+   with a caret Ennous draws gets it: the light is that caret's. */
+body.campfire-on .cursor-mode-surface:is(.block-cursor, .underline-cursor, .thick-cursor) .cm-editor.cf-surface > .cm-scroller > .cm-content,
+body.campfire-on .nb-cf-surface {
+  --cf-glow: calc(var(--cf-peak, 1) * var(--cf-vis, 1));
+  --cf-ry: calc(var(--cf-range, 4) * var(--cf-lh, 24px));
+  --cf-rx: calc(var(--cf-ry) * 1.4);
+  -webkit-mask-image:
+    linear-gradient(rgb(0 0 0 / calc(1 - var(--cf-in, 1))), rgb(0 0 0 / calc(1 - var(--cf-in, 1)))),
+    linear-gradient(rgb(0 0 0 / var(--cf-base, 0.02)), rgb(0 0 0 / var(--cf-base, 0.02))),
+    linear-gradient(to bottom, transparent var(--cf-band-top, 0px), #000 var(--cf-band-top, 0px), #000 var(--cf-band-bottom, 100%), transparent var(--cf-band-bottom, 100%)),
+    radial-gradient(var(--cf-rx) var(--cf-ry) at var(--cf-x, -9999px) var(--cf-y, -9999px),
+      rgb(0 0 0 / var(--cf-glow)) var(--cf-plateau, 0%),
+      rgb(0 0 0 / calc(var(--cf-glow) * 0.45)) var(--cf-mid, 45%),
+      transparent 100%);
+  mask-image:
+    linear-gradient(rgb(0 0 0 / calc(1 - var(--cf-in, 1))), rgb(0 0 0 / calc(1 - var(--cf-in, 1)))),
+    linear-gradient(rgb(0 0 0 / var(--cf-base, 0.02)), rgb(0 0 0 / var(--cf-base, 0.02))),
+    linear-gradient(to bottom, transparent var(--cf-band-top, 0px), #000 var(--cf-band-top, 0px), #000 var(--cf-band-bottom, 100%), transparent var(--cf-band-bottom, 100%)),
+    radial-gradient(var(--cf-rx) var(--cf-ry) at var(--cf-x, -9999px) var(--cf-y, -9999px),
+      rgb(0 0 0 / var(--cf-glow)) var(--cf-plateau, 0%),
+      rgb(0 0 0 / calc(var(--cf-glow) * 0.45)) var(--cf-mid, 45%),
+      transparent 100%);
+  -webkit-mask-composite: source-over, source-over, source-in, source-over;
+  mask-composite: add, add, intersect, add;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+/* A notebook text box being typed in (notebook/ui/text-campfire.ts) gets
+   the same mask through .nb-cf-surface, above — its caret is the
+   textarea's own. The rest of the canvas has no caret to be lit by, so a
+   veil in the canvas colour stands over it at the campfire's darkness,
+   following --cf-in in and out. */
+.nb-cf-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 199;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+body.campfire-on .nb-cf-veil.on {
+  opacity: calc((1 - var(--cf-base, 0.02)) * var(--cf-in, 1));
+}

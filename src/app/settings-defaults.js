@@ -46,6 +46,7 @@ export function createDefaults({ phone = false } = {}) {
     cursorGlowIntensity: null,
     cursorBlink: null,
     cursorIdleAnimation: null,
+    campfire: null,              // campfire/campfire-store.js fills it in
     lineIndicator: "none",
     lineIndicatorUnderlineThickness: null,
     lineIndicatorHighlightThickness: null,
