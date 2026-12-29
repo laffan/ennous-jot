@@ -42,7 +42,7 @@ body.notebook-mode #editor-container, #notebook-container.hidden { display: none
 html:not(.mac) #drag-region { display: none; }
 
 #trash-note {
-  position: absolute; left: 50%; top: calc(var(--safe-top) + 8px); z-index: 90;
+  position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 14px); z-index: 91;
   transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
   padding: 0 4px 0 12px; min-height: 36px; border-radius: 18px; background: var(--ui-field); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   white-space: nowrap;
@@ -133,6 +133,7 @@ html:not(.narrow) .jot-side-foot > [data-do="new-doc"] { display: none; }
 
 .jot-palette-back { position: fixed; inset: 0; z-index: var(--z-popover); display: flex; align-items: flex-start; justify-content: center; padding: min(16vh, 140px) 16px 16px; background: rgb(0 0 0 / .18); }
 .jot-palette { display: flex; flex-direction: column; gap: 6px; width: min(440px, 100%); max-height: min(60vh, 520px); padding: 8px; }
+.jot-palette { outline: none; }
 .jot-palette-head { flex: none; display: flex; align-items: center; gap: 4px; }
 .jot-palette-head > input { height: 34px; font-size: 14px; }
 .jot-palette-list { overflow-y: auto; overscroll-behavior: contain; }
@@ -177,6 +178,12 @@ html:not(.narrow) .jot-side-foot > [data-do="new-doc"] { display: none; }
 .zen-touch-exit { display: none; position: absolute; top: calc(var(--safe-top) + 8px); right: 12px; z-index: 5; width: 44px; height: 44px; opacity: 0.5; color: inherit; background: none; border: 0; }
 @media (pointer: coarse) { .zen-touch-exit { display: grid; place-items: center; } }
 .zen-touch-exit svg { width: 22px; height: 22px; }
+
+/* A tap leaves its hover behind it. */
+@media (hover: none) {
+  .ui .ui-icon-button:not([aria-pressed="true"]):hover { background: none; color: var(--ui-ink-2); }
+  .ui .ui-icon-button:not([aria-pressed="true"]):active { background: var(--ui-hover); }
+}
 
 /* A finger's room. */
 @media (pointer: coarse) {

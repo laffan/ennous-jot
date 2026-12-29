@@ -23,6 +23,16 @@ html:not(.narrow) .notebook-toolbar { margin-top: var(--safe-top); }
   .notebook-corner-controls .ui-icon-button { width: 40px; height: 40px; }
 }
 
+/* Where there is no ⌘Z. */
+.jot-bar-history { display: none; }
+@media (pointer: coarse) {
+  body.notebook-mode .jot-bar-history { display: flex; pointer-events: auto; }
+  /* At the top there is the toolbar in the middle. */
+  html:not(.narrow) body.notebook-mode .jot-bar-history { order: -1; }
+  html:not(.narrow) body.notebook-mode #bar > :first-child { order: -2; }
+}
+.jot-bar-history > .ui-icon-button { opacity: 0.75; }
+
 /* On a phone: one row along the foot, over the app's own buttons. */
 html.narrow .notebook-toolbar {
   left: 8px; right: 8px; bottom: calc(var(--bar-height) + var(--safe-bottom) + 2px);

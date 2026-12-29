@@ -29,6 +29,8 @@ export function createShell(state) {
   document.getElementById("bar").innerHTML = `
     ${iconButton(icons.LIST, "Show the list", { attrs: 'data-do="toggle-sidebar"' })}
     <span class="jot-bar-space" data-tauri-drag-region></span>
+    <span class="jot-bar-history">${iconButton(icons.UNDO, "Undo", { attrs: 'data-do="notebook-undo"' })}${iconButton(icons.REDO, "Redo", { attrs: 'data-do="notebook-redo"' })}</span>
+    <span class="jot-bar-space" data-tauri-drag-region></span>
     ${iconButton(icons.COMMAND, "Commands", { attrs: 'data-do="toggle-palette"' })}
     ${iconButton(icons.NEW_DOC, "New doc", { attrs: 'data-do="new-doc"' })}`;
   document.getElementById("bar").addEventListener("click", (e) => {

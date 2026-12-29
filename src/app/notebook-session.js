@@ -106,6 +106,9 @@ export async function createNotebookHalf(state, schedule) {
   }, true);
   void onPencilTap(() => { if (state.surface === "notebook") toggleNotebookEraser(); });
 
+  state.on("notebook-undo", () => canvas?.state.undo());
+  state.on("notebook-redo", () => canvas?.state.redo());
+
   function destroy() {
     clearTimeout(penTimer);
     canvas?.destroy();

@@ -29,7 +29,7 @@ export function createPalette(state, session, actions, shell) {
     if (!up) {
       const back = document.createElement("div");
       back.className = "jot-palette-back";
-      back.innerHTML = `<div class="jot-palette ui ui-float" role="dialog" aria-label="Commands">
+      back.innerHTML = `<div class="jot-palette ui ui-float" role="dialog" aria-label="Commands" tabindex="-1">
         <div class="jot-palette-head"></div><div class="ui-list jot-palette-list" role="listbox"></div></div>`;
       document.body.append(back);
       up = { back, before: document.activeElement };
@@ -104,14 +104,20 @@ export function createPalette(state, session, actions, shell) {
       else if (e.key === "Enter") run(at);
       else if (e.key === "Escape" || (e.key.toLowerCase() === "p" && (e.metaKey || e.ctrlKey))) { if (step.from && e.key === "Escape") step.from(); else close(); }
       else if (e.key === "Backspace" && !field.value && step.from) step.from();
-      else { e.stopPropagation(); return; }
+      else {
+        if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) field.focus();
+        e.stopPropagation();
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
     };
     const fill = (got) => { if (up && field.isConnected) { all = got; draw(); } };
     if (typeof step.rows?.then === "function") { draw(); step.rows.then(fill, (e) => { close(); toast(String(e?.message || e), "error"); }); }
     else fill(step.rows);
-    if (!shell.isTouch) field.focus();
+    // On a touch screen the palette itself has the keys, for an iPad's
+    // keyboard, and the field only once there is something to type.
+    (shell.isTouch ? up.back.firstElementChild : field).focus();
   }
 
   // ---- What there is to do ----
