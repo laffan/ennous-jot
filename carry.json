@@ -20,7 +20,7 @@
     "src/campfire/campfire.js", "src/editor/plugins/campfire.js", "src/notebook/ui/text-campfire.ts", "src/styles/campfire.css",
     "src/sidebar/notebook-export-modal.js", "src/notebook/notebook-export.ts", "src/styles/notebook-export.css",
     "src/ui/controls.js", "src/ui/popover.js", "src/ui/menu.js", "src/ui/icons.js", "src/ui/dialog.js", "src/ui/visible-viewport.js",
-    "src/ui/keep-on-screen.js", "src/ui/color-picker.js", "src/ui/shortcut-text.js",
+    "src/ui/keep-on-screen.js", "src/ui/color-picker.js", "src/ui/shortcut-text.js", "src/ui/triple-tap.js", "src/ui/triple-tap-gestures.js",
     "src/sidebar/style-form.js", "src/sidebar/style-modal-colors.js", "src/sidebar/style-modal-cursor.js",
     "src/sidebar/style-modal-line-indicator.js", "src/sidebar/style-modal-preview.js", "src/sidebar/style-presets.js", "src/sidebar/style-transfer.js", "src/sidebar/style-rail-cards.js",
     "src/notebook/notebook-save-gate.js", "src/notebook/notebook-content.ts", "src/notebook/notebook-style-settings.js",

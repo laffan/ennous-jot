@@ -10,6 +10,8 @@ import { ICON_CLOSE, iconButton } from "../ui/icons.js";
 import { openDialog } from "../ui/dialog.js";
 import { shortcutKeyFromEvent } from "../shortcuts.js";
 import { shortcutText } from "../ui/shortcut-text.js";
+import { assignTripleTap, TRIPLE_TAP_GESTURES } from "../ui/triple-tap-gestures.js";
+import { TAPS, tapFor } from "./taps.js";
 import { beginCampfire, endCampfire } from "../campfire/campfire.js";
 import { campfireAvailable, isCampfireOn, LIMITS, readCampfireOptions, saveCampfireOptions } from "../campfire/campfire-store.js";
 
@@ -189,12 +191,20 @@ export function installSettings(state, shell, palette) {
         control: `<button type="button" class="shortcut-record${keys ? "" : " is-unset"}" data-shortcut="${key}" aria-label="${escAttr(label)}: ${escAttr(keys || "not set")}">${keys ? `<kbd>${escAttr(shortcutText(keys))}</kbd>` : "Record"}</button>`,
       });
     };
+    // A key tapped by itself can't be recorded: it is the start of the others.
+    const taps = (has) => {
+      const shown = TAPS.filter(([, label]) => !query || has(label) || has("triple taps"));
+      return shown.length ? group("Triple taps", ...shown.map(([action, label]) => row({
+        label, for: `tap-${action}`, help: "Quickly, with nothing else pressed.",
+        control: select(`tap-${action}`, [["", "None"], ...TRIPLE_TAP_GESTURES.map((g) => [g.id, g.label])], tapFor(s(), action), { "data-tap": action }),
+      }))) : "";
+    };
     function draw() {
       const has = (text) => text.toLowerCase().includes(query);
       list.innerHTML = SHORTCUTS.map(([name, all]) => {
         const rows = all.filter(([key, label]) => !query || has(label) || has(shortcutText(s()[key]) || "")).map(line).join("");
         return rows ? group(name, rows) : "";
-      }).join("") + `<p class="ui-section">${button("Put all shortcuts back", { kind: "quiet", attrs: { "data-reset": true } })}</p>`;
+      }).join("") + taps(has) + `<p class="ui-section">${button("Put all shortcuts back", { kind: "quiet", attrs: { "data-reset": true } })}</p>`;
     }
     const stop = () => { if (recording) { document.removeEventListener("keydown", onKey, true); recording = null; draw(); } };
     function onKey(e) {
@@ -214,10 +224,14 @@ export function installSettings(state, shell, palette) {
       void state.updateSettings({ [recording]: parts.join("+") });
       stop();
     }
+    page.addEventListener("change", (e) => {
+      const { tap } = e.target.dataset;
+      if (tap) void state.updateSettings({ tripleTaps: assignTripleTap(s(), tap, e.target.value) });
+    });
     page.addEventListener("click", (e) => {
       if (e.target.closest("[data-reset]")) {
         const defaults = createDefaults();
-        void state.updateSettings(Object.fromEntries(SHORTCUTS.flatMap(([, all]) => all.map(([key]) => [key, defaults[key]]))));
+        void state.updateSettings(Object.fromEntries(SHORTCUTS.flatMap(([, all]) => all.map(([key]) => [key, defaults[key]])).concat([["tripleTaps", defaults.tripleTaps]])));
         draw();
         return;
       }

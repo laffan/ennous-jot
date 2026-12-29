@@ -47,6 +47,7 @@ export function createDefaults({ phone = false } = {}) {
     cursorBlink: null,
     cursorIdleAnimation: null,
     campfire: null,              // campfire/campfire-store.js fills it in
+    tripleTaps: null,            // ui/triple-tap-gestures.js does; ⌘ ×3 is the campfire
     lineIndicator: "none",
     lineIndicatorUnderlineThickness: null,
     lineIndicatorHighlightThickness: null,

@@ -40,10 +40,14 @@ export function createShell(state) {
 
   const isNarrow = () => window.innerWidth < NARROW;
   let drawer = false; // open over a narrow page
+  let keyed = false;
   const shell = {
     isPhone: phone,
     isTouch: ios || window.matchMedia("(pointer: coarse)").matches,
     isNarrow,
+    /** Whether it is a finger that is asking. An iPad with a keyboard is
+     *  asked with ⌘, which no keyboard on the glass has. */
+    get byFinger() { return shell.isTouch && !keyed; },
     sidebarShown: () => (isNarrow() ? drawer : !!state.settings.sidebarOpen),
     openSidebar() { set(true); },
     /** After a row is chosen: only a drawer gets out of the way. */
@@ -165,6 +169,9 @@ export function createShell(state) {
   state.on("doc-typed", () => document.body.classList.add("is-typing"));
   document.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) document.body.classList.remove("is-typing"); });
   document.addEventListener("pointerdown", () => document.body.classList.remove("is-typing"));
+
+  window.addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) keyed = true; }, true);
+  window.addEventListener("pointerdown", () => { keyed = false; }, true);
 
   // Links and images take ⌘ (editor.css shows them as such).
   const heldKey = (e) => document.body.classList.toggle("cmd-held", e.metaKey || e.ctrlKey);

@@ -289,6 +289,8 @@
   "src/ui/menu.js": "bd214bae43503e8d",
   "src/ui/popover.js": "d5e30a6e6443f07f",
   "src/ui/shortcut-text.js": "578f92cdcbffc8f2",
+  "src/ui/triple-tap-gestures.js": "9043844868853328",
+  "src/ui/triple-tap.js": "4af8ef90fc44f454",
   "src/ui/ui-inks.js": "dc72c145538f76c4",
   "src/ui/visible-viewport.js": "f0bd8d58d3a09b30"
  }

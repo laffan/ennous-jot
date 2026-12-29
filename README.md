@@ -7,7 +7,7 @@ Items are Ennous's own: docs are Markdown, notebooks are `.ennousnote`, styles a
 ## What is in it
 
 - **The list:** Inbox, with pinned items on top; Archive; Trash. Swipe a row to archive or pin it, with a finger or on a trackpad; hold it, or right-click, for the rest. Search looks in the text as well.
-- **Docs:** Ennous's editor with its shortcuts, focus mode, Zen Focus, Campfire Cursor, typewriter scrolling, Ratchet and private mode. Their options are in Settings → Editor.
+- **Docs:** Ennous's editor with its shortcuts, focus mode, Zen Focus, Campfire Cursor, typewriter scrolling, Ratchet and private mode. Their options are in Settings → Editor. ⌘ tapped three times lights the campfire and puts it out.
 - **Notebooks:** Ennous's canvas and toolbar with one brush and one highlighter, and without split, grab, bookmarks and layers. **Share…** in the palette (**Export…** on a Mac) makes a PNG, JPG, PDF or `.ennousnote` of what is selected, what is on screen, or everything.
 - **Styles:** choose, import, duplicate; edit text, headings and caret. Whatever else a style has (background, effects) is drawn, and is edited in Ennous.
 - **The palette** (⌘P, or the middle button on a phone) has every command, and finds items.

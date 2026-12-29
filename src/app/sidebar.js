@@ -225,7 +225,13 @@ export function createSidebar(state, session, actions, shell) {
   return {
     render,
     show,
-    find() { shell.openSidebar(); field.focus(); field.select(); },
+    /** A new search, unless it is this one that is being written. */
+    find() {
+      shell.openSidebar();
+      if (document.activeElement !== field) clear();
+      field.focus();
+      field.select();
+    },
     /** The line in the foot: only for when sync isn't working. */
     note(text) { note.textContent = text; },
   };

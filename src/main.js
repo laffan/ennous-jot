@@ -16,6 +16,7 @@ import { installSettings } from "./app/settings-modal.js";
 import { createShell } from "./app/shell.js";
 import { createSidebar } from "./app/sidebar.js";
 import { builtInStyles } from "./app/styles.js";
+import { installTaps } from "./app/taps.js";
 import { buildEditorCommands } from "./editor/commands.js";
 import { createEditor } from "./editor/editor.js";
 import { installFileDrop } from "./editor/file-drop.js";
@@ -65,6 +66,7 @@ createKeyboardBar(state);
 initZenFocus(state);
 installFileDrop(state);
 installHistoryKeys();
+installTaps(state);
 wireSystemTextChecks(state);
 installIOSChromeRepaint?.(state);
 

@@ -415,6 +415,90 @@ const tests = {
     return page;
   },
 
+  async "three taps of a key, and whose they are"() {
+    const page = await open();
+    const lit = () => page.evaluate(() => !!__jot.state.runtime.campfire);
+    const tap = async (key, times = 3) => { for (let i = 0; i < times; i++) await page.keyboard.press(key); await page.waitForTimeout(60); };
+    await tap("Meta", 2);
+    await page.keyboard.type("a");
+    await tap("Meta", 1);
+    assert.equal(await lit(), false, "a letter between them starts the count again");
+    await page.waitForTimeout(500);
+    await tap("Meta");
+    assert.equal(await lit(), true);
+    assert.equal(await page.text(), "a");
+    await tap("Meta");
+    assert.equal(await lit(), false);
+    // The palette says so, and Settings can give it to another key.
+    await commandP(page);
+    await page.keyboard.type("campfire");
+    assert.match(await page.locator('.jot-palette-list button').first().innerText(), /Campfire Cursor\s+(⌘|Win\+){3}/);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+,");
+    await page.locator('[data-tabs] [data-value="shortcuts"]').click();
+    await page.locator("#tap-campfire").selectOption("Shift*5");
+    await page.keyboard.press("Escape");
+    await tap("Meta");
+    await tap("Shift");
+    assert.equal(await lit(), false);
+    await page.waitForTimeout(500);
+    await tap("Shift", 5);
+    assert.equal(await lit(), true);
+    await page.waitForTimeout(700);
+    assert.equal((await page.db()).stores.settings.tripleTaps.campfire, "Shift*5");
+    await page.keyboard.press("Control+,");
+    await page.locator('[data-tabs] [data-value="shortcuts"]').click();
+    await page.getByRole("button", { name: "Put all shortcuts back" }).click();
+    assert.equal(await page.locator("#tap-campfire").inputValue(), "Meta");
+    return page;
+  },
+
+  async "each search starts empty, and lets go of the keyboard after"() {
+    for (const how of [{}, PHONE]) {
+      const page = await open(how);
+      // What WebKit needs: the field is empty, and told so, before it goes.
+      await page.evaluate(() => {
+        window.__left = [];
+        document.addEventListener("blur", (e) => { if (e.target.matches?.(".jot-palette input")) window.__left.push([e.target.value, e.target.isConnected]); }, true);
+      });
+      const field = page.locator(".jot-palette input");
+      for (const end of ["Escape", "Control+p", "Enter"]) {
+        await page.keyboard.press("Control+p");
+        assert.equal(await field.inputValue(), "");
+        assert.ok(await field.evaluate((f) => f === document.activeElement), "asked for with a key, it is ready for more");
+        await page.keyboard.type("typewriter");
+        await page.keyboard.press(end);
+        assert.equal(await field.count(), 0);
+      }
+      assert.deepEqual(await page.evaluate(() => window.__left), [["", true], ["", true], ["", true]]);
+      assert.ok(await page.evaluate(() => !!document.activeElement.closest("#editor-container")), "and the caret is back in the doc");
+      // One step in.
+      await page.keyboard.press("Control+p");
+      await page.keyboard.type("style");
+      await page.keyboard.press("Enter");
+      assert.equal(await field.inputValue(), "");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      // And the list's.
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press("Control+Shift+F");
+        assert.equal(await page.locator("#sidebar input").inputValue(), "");
+        await page.keyboard.type("milk");
+        await page.waitForTimeout(300);
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(() => __jot.session.openId === "aaaaaaa3");
+      }
+      if (how === PHONE) {
+        // With a finger, no field has the caret, and nothing raises a keyboard.
+        await page.tap('#bar [data-do="toggle-palette"]');
+        assert.ok(await page.evaluate(() => document.activeElement.classList.contains("jot-palette")));
+      }
+      assert.deepEqual(page.errors, []);
+      if (how === PHONE) return page;
+      await page.context().close();
+    }
+  },
+
   async "writing modes"() {
     const page = await open();
     await page.item("aaaaaaa2").click();

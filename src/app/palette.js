@@ -10,16 +10,27 @@ import { showImportToast as toast } from "../editor/import-toast.js";
 import { readStyleFile, withImported } from "./styles.js";
 import { toggleCampfire } from "../campfire/campfire.js";
 import { isCampfireOn } from "../campfire/campfire-store.js";
+import { tapFor, tapKeys } from "./taps.js";
 
 export function createPalette(state, session, actions, shell) {
   let up = null;
 
+  /** The field is emptied and let go of before it is taken away. WebKit
+   *  says nothing when a field with the caret in it leaves the page, and an
+   *  iPad's keyboard went on with the old words in the next one. */
+  function letGo(back) {
+    const field = back.querySelector("input");
+    if (!field) return;
+    field.value = "";
+    field.blur();
+  }
   function close() {
     if (!up) return;
-    const { back, before } = up;
+    const { back, before, finger } = up;
     up = null;
+    letGo(back);
     back.remove();
-    if (before?.isConnected && !shell.isTouch) before.focus({ preventScroll: true });
+    if (before?.isConnected && !finger) before.focus({ preventScroll: true });
   }
 
   /**
@@ -34,13 +45,14 @@ export function createPalette(state, session, actions, shell) {
       back.innerHTML = `<div class="jot-palette ui ui-float" role="dialog" aria-label="Commands" tabindex="-1">
         <div class="jot-palette-head"></div><div class="ui-list jot-palette-list" role="listbox"></div></div>`;
       document.body.append(back);
-      up = { back, before: document.activeElement };
+      up = { back, before: document.activeElement, finger: shell.byFinger };
       // Both ends of the press, so the tap that opened it doesn't close it.
       let pressed = false;
       back.addEventListener("pointerdown", (e) => { pressed = e.target === back; });
       back.addEventListener("click", (e) => { if (pressed && e.target === back) close(); });
-      if (shell.isTouch) document.activeElement?.blur?.();
-    }
+      if (up.finger) document.activeElement?.blur?.();
+    } else letGo(up.back);
+    const { finger } = up;
     const head = up.back.querySelector(".jot-palette-head");
     const list = up.back.querySelector(".jot-palette-list");
     head.innerHTML = `${step.from ? iconButton(ICON_CHEVRON_LEFT, "Back") : ""}<input class="ui-field" type="search" placeholder="${step.placeholder}" aria-label="${step.placeholder}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" />`;
@@ -83,7 +95,7 @@ export function createPalette(state, session, actions, shell) {
     function light(scroll = true) {
       list.querySelectorAll("button").forEach((b, i) => {
         // Nothing is lit for a finger: there is no key to press for it.
-        b.setAttribute("aria-current", String(i === at && !shell.isTouch));
+        b.setAttribute("aria-current", String(i === at && !finger));
         if (i === at && scroll) b.scrollIntoView({ block: "nearest" });
       });
     }
@@ -117,9 +129,9 @@ export function createPalette(state, session, actions, shell) {
     const fill = (got) => { if (up && field.isConnected) { all = got; draw(); } };
     if (typeof step.rows?.then === "function") { draw(); step.rows.then(fill, (e) => { close(); toast(String(e?.message || e), "error"); }); }
     else fill(step.rows);
-    // On a touch screen the palette itself has the keys, for an iPad's
-    // keyboard, and the field only once there is something to type.
-    (shell.isTouch ? up.back.firstElementChild : field).focus();
+    // Opened with a finger, the palette itself has the keys, and the field
+    // only once there is something to type: it would raise the keyboard.
+    (finger ? up.back.firstElementChild : field).focus();
   }
 
   // ---- What there is to do ----
@@ -151,7 +163,7 @@ export function createPalette(state, session, actions, shell) {
         ? { label: "End Ratchet", group: "Writing", run: () => state.stopRatchet() }
         : { label: "Ratchet…", group: "Writing", more: true, also: "forward only no delete timer", run: () => show(ratchetStep()) }),
       doc && mode("Private mode", state.privateMode, () => state.togglePrivate(), s.shortcutTogglePrivate, "hide blackout"),
-      mode("Campfire Cursor", isCampfireOn(state), () => toggleCampfire(state), "", "light glow dark"),
+      mode("Campfire Cursor", isCampfireOn(state), () => toggleCampfire(state), tapKeys(tapFor(s, "campfire")), "light glow dark triple tap"),
       doc && { label: s.wordCountVisible ? "Hide the word count" : "Show the word count", group: "Writing", key: s.shortcutToggleWordCount, run: () => state.updateSettings({ wordCountVisible: !s.wordCountVisible }) },
       !shell.isTouch && { label: state.isFullscreen ? "Leave full screen" : "Full screen", group: "Writing", key: s.shortcutOpenFullscreen, run: () => state.toggleFullscreen() },
 
@@ -169,7 +181,7 @@ export function createPalette(state, session, actions, shell) {
     return state.items
       .filter((i) => i.place !== "trash" && want.every((w) => `${i.title} ${i.excerpt}`.toLowerCase().includes(w)))
       .slice(0, 12)
-      .map((i) => ({ label: i.title, hint: [i.kind === "notebook" && "Notebook", { pinned: "Pinned", archive: "Archive" }[i.place]].filter(Boolean).join(", "), run: () => session.openItem(i.id, { focus: !shell.isTouch }) }));
+      .map((i) => ({ label: i.title, hint: [i.kind === "notebook" && "Notebook", { pinned: "Pinned", archive: "Archive" }[i.place]].filter(Boolean).join(", "), run: () => session.openItem(i.id, { focus: !shell.byFinger }) }));
   };
   const commandsStep = () => show({ placeholder: "Commands and items", rows: commands(), find: findItems });
 
