@@ -126,7 +126,7 @@ export function createSession(state, editor, library) {
     const d = open;
     const body = bodyNow();
     if (d.kind === "doc") editor.stash(d.key);
-    else notebook.unmount();
+    else notebook.unmount(d.id);
     void queue(async () => {
       if (d.locked) return;
       if (!isEmpty(d, body)) {
@@ -219,7 +219,7 @@ export function createSession(state, editor, library) {
           open = next;
           state.surface = "notebook";
           document.body.classList.add("notebook-mode");
-          await notebook.mount(got.content, { locked });
+          await notebook.mount(got.content, { locked, id });
         } else {
           showDoc(next, got.content);
           if (focus && !locked) editor.focus();

@@ -98,8 +98,7 @@ export function installSettings(state, shell, palette) {
         turn("ratchetEncourageTyping", "Ratchet fades the text when you stop"),
         choose("privacyMode", "Private mode shows", [["blackout", "Blocks"], ["dummy", "Other text"]])),
       group("Notebooks",
-        pick("notebookBackgroundPattern", "Background", [["none", "Plain"], ["dot-grid", "Dots"], ["square-grid", "Grid"], ["lines", "Lines"]]),
-        choose("notebookAppearanceMode", "Canvas", [["light", "Light"], ["dark", "Dark"], ["auto", "System"]])),
+        pick("notebookBackgroundPattern", "Background", [["blank", "Plain"], ["dot-grid", "Dots"], ["grid", "Grid"], ["lined", "Lines"]], "For a new one. Each keeps its own after that.")),
     ].join("");
   }
 

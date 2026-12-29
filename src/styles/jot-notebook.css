@@ -1,0 +1,36 @@
+/* The notebook in Jot. The toolbar and the strip under it are Ennous's
+   (notebook-tools.css); here is where they stand on a phone, and a
+   finger's room. */
+
+#notebook-container[inert] .notebook-toolbar, #notebook-container[inert] .nb-mini, #notebook-container[inert] .notebook-corner-controls { display: none; }
+/* Clear of the window's top buttons. */
+html:not(.narrow) .notebook-toolbar { margin-top: var(--safe-top); }
+.notebook-corner-controls { bottom: calc(9px + var(--safe-bottom)); }
+
+/* The strip has the smallest targets there are, made for a mouse. */
+@media (pointer: coarse) {
+  .nb-mini { height: 40px; }
+  .nb-mini button { width: 40px; height: 40px; }
+  .nb-mini > button { width: 40px; }
+  .nb-mini i { width: 17px; height: 17px; font-size: 15px; }
+  .nb-mini i:not(:empty) { width: 20px; height: 20px; }
+  .nb-mini [aria-pressed="true"] i:not(:empty) { font-size: 13px; }
+  .nb-mini .ui-thin { padding: 0 10px 0 6px; }
+  .nb-mini .ui-thin input { width: 84px; }
+  .nb-mini:is([data-side="left"], [data-side="right"]) { width: 40px; height: auto; }
+  .nb-mini:is([data-side="left"], [data-side="right"]) > button { width: 40px; height: 40px; }
+  .nb-mini:is([data-side="left"], [data-side="right"]) .ui-thin input { width: 40px; height: 84px; }
+  .notebook-corner-controls .ui-icon-button { width: 40px; height: 40px; }
+}
+
+/* On a phone: one row along the foot, over the app's own buttons. */
+html.narrow .notebook-toolbar {
+  left: 8px; right: 8px; bottom: calc(var(--bar-height) + var(--safe-bottom) + 2px);
+  display: flex; justify-content: space-between; padding: 2px 4px; min-height: 0;
+}
+html.narrow .notebook-toolbar.notebook-toolbar-minimized { display: none; }
+html.narrow .notebook-toolbar > hr, html.narrow .notebook-toolbar .nb-grip { display: none; }
+html.narrow .notebook-toolbar .ui-icon-button { flex: 1 1 0; min-width: 0; max-width: 46px; width: auto; height: 42px; }
+html.narrow body.notebook-mode #bar { background: none; }
+html.narrow .notebook-corner-controls { top: calc(var(--safe-top) + 8px); bottom: auto; }
+html.narrow.keyboard-up .notebook-toolbar, html.narrow.keyboard-up .nb-mini { display: none; }

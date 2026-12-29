@@ -1,1 +1,189 @@
-export async function createNotebookHalf() { throw new Error("not yet"); }
+/**
+ * The notebook half of a session: one canvas, made when a notebook is
+ * opened and gone when it is put down. session.js keeps it; this says what
+ * there is to keep, and when is a good time.
+ */
+/* global localStorage */
+import { NotesCanvas, setNotebookPencilOnly, toggleNotebookEraser } from "../notebook/notes-canvas.ts";
+import { assembleNotebookContent, decodeNotebookContent, encodeNotebookBody } from "../notebook/notebook-content.ts";
+import { computeNotebookSettings } from "../notebook/notebook-style-settings.js";
+import { onPencilTap } from "./native.js";
+
+/** Ennous's first brush and its highlighter, so a stroke drawn here is
+ *  one it has the brush for. */
+const PENS = {
+  notebookBrush: { brushId: "brush-1", color: "auto", size: 3, streamline: 0.35, spacing: 0.12, mode: "normal" },
+  notebookHighlighter: { brushId: "brush-highlighter", color: "#fde047", size: 20, streamline: 0.35, spacing: 0.12, mode: "highlighter" },
+};
+const PEN_SEEN = "jot.pencil";
+const VIEWS = "jot.views";
+
+export async function createNotebookHalf(state, schedule) {
+  const container = document.getElementById("notebook-container");
+  let canvas = null;
+  let locked = false;
+  let background = null; // what this notebook says for itself
+  let body = null; // its shapes as text, until one changes
+  let text = ""; // the whole of it as it was read or last written, until something changes
+  let penTimer = null;
+  let mounting = false;
+
+  // ---- What it looks like ----
+  function dress() {
+    if (!canvas) return;
+    canvas.applySettings(computeNotebookSettings(state));
+    if (background) dressPage();
+  }
+  function dressPage() {
+    const s = canvas.state;
+    if (background.pattern) s.backgroundPattern = background.pattern;
+    if (typeof background.spacing === "number") s.gridSpacing = background.spacing;
+    if (typeof background.opacity === "number") s.gridOpacity = background.opacity;
+    if (typeof background.rotationEnabled === "boolean") s.setCanvasRotationEnabled(background.rotationEnabled);
+    if (typeof background.snapToGrid === "boolean") s.setSnapToGrid(background.snapToGrid);
+    if (typeof background.snapGridSize === "number") s.setSnapGridSize(background.snapGridSize);
+    s.notify("theme");
+  }
+  state.on("theme-changed", dress);
+  state.on("settings-changed", dress);
+  document.addEventListener("notebook-bg-changed", (e) => {
+    const { state: of, pattern, spacing, opacity, rotationEnabled, snapToGrid, snapGridSize } = e.detail || {};
+    if (!canvas || (of && of !== canvas.state)) return;
+    background = { pattern, spacing, opacity, rotationEnabled, snapToGrid, snapGridSize };
+    changed();
+  });
+
+  // ---- What there is to keep ----
+  /** Writing waits for the hand to lift: a save in the middle of a stroke
+   *  is long enough to lose points of it. */
+  function changed() {
+    if (!canvas || locked) return;
+    text = null;
+    if (canvas.isStrokeInFlight()) { setTimeout(changed, 300); return; }
+    schedule();
+  }
+  container.addEventListener("notebook-change", () => {
+    if (mounting) return;
+    body = null;
+    changed();
+  });
+
+  function encode() {
+    const s = canvas.state;
+    body ??= encodeNotebookBody({ shapes: s.shapes, layers: s.layers, flowEdges: s.flowchart.serialize(), bookmarks: s.bookmarks, splits: s.splits, proof: s.proof });
+    return assembleNotebookContent(body, s.camera, {
+      pattern: s.backgroundPattern, spacing: s.gridSpacing, opacity: s.gridOpacity,
+      rotationEnabled: s.canvasRotationEnabled, snapToGrid: s.snapToGrid, snapGridSize: s.snapGridSize,
+    });
+  }
+
+  // ---- The two pens, kept as they were left ----
+  function pens() {
+    return Object.entries(PENS).map(([key, usual]) => ({ ...usual, ...(state.settings[key] || {}) }));
+  }
+  function keepPens() {
+    const [notebookBrush, notebookHighlighter] = canvas.state.brushSlots.map((s) => ({ ...s }));
+    void state.updateSettings({ notebookBrush, notebookHighlighter });
+  }
+
+  // ---- Where the page was left ----
+  // On this device, and not in the notebook: looking round one is no
+  // change to it, and shouldn't bring it to the top of the list.
+  const views = () => JSON.parse(localStorage.getItem(VIEWS) || "[]");
+  function keepView(id) {
+    if (!id || !canvas) return;
+    const { x, y, zoom, rotation } = canvas.state.camera;
+    localStorage.setItem(VIEWS, JSON.stringify([[id, { x, y, zoom, ...(rotation ? { rotation } : {}) }], ...views().filter(([of]) => of !== id)].slice(0, 60)));
+  }
+
+  // ---- The Pencil ----
+  // Fingers draw until a Pencil has; from then on they move the page.
+  if (localStorage.getItem(PEN_SEEN)) setNotebookPencilOnly(true);
+  container.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "pen" || localStorage.getItem(PEN_SEEN)) return;
+    localStorage.setItem(PEN_SEEN, "1");
+    setNotebookPencilOnly(true);
+  }, true);
+  void onPencilTap(() => { if (state.surface === "notebook") toggleNotebookEraser(); });
+
+  function destroy() {
+    clearTimeout(penTimer);
+    canvas?.destroy();
+    canvas = null;
+  }
+
+  return {
+    get canvas() { return canvas; },
+
+    async mount(content, opts = {}) {
+      destroy();
+      mounting = true;
+      locked = !!opts.locked;
+      background = null;
+      body = null;
+      container.classList.remove("hidden");
+      const s = state.settings;
+      const shortcuts = Object.fromEntries(Object.entries(s).filter(([key]) => key.startsWith("shortcutNb")));
+      canvas = new NotesCanvas(container, { shortcuts: { ...shortcuts, shortcutNbSplit: "", shortcutNbGrab: "" }, slots: pens() });
+      const found = decodeNotebookContent(content);
+      if (!found && content.trim()) { locked = true; text = content; mounting = false; throw new Error("This notebook couldn't be read. It is left as it is."); }
+      if (found) {
+        canvas.loadShapes(found.shapes, found.layers, undefined, { splits: found.splits, proof: found.proof || null, bookmarks: found.bookmarks, flowEdges: found.flowEdges });
+        const view = views().find(([id]) => id === opts.id)?.[1] || found.camera;
+        if (view) {
+          canvas.state.camera = { ...view };
+          canvas.state.notify("camera");
+          canvas.state.rebasePinAnchor();
+        }
+        background = found.background ? { ...found.background } : null;
+      }
+      dress();
+      container.inert = locked;
+      const made = canvas;
+      canvas.state.addEventListener("change", (e) => {
+        if (!e.detail?.keys?.includes("brushSlots") || canvas !== made) return;
+        clearTimeout(penTimer);
+        penTimer = setTimeout(keepPens, 500);
+      });
+      // A new page is for drawing or writing on at once.
+      if (!content) {
+        canvas.state.tool = "pen";
+        canvas.state.setDrawingSubTool("draw");
+        canvas.state.notify("tool");
+        canvas.state.notify("drawingMode");
+      }
+      // What loading set off is not a change to keep.
+      await Promise.resolve();
+      text = content;
+      mounting = false;
+    },
+
+    unmount(id) {
+      keepView(id);
+      destroy();
+      container.classList.add("hidden");
+      container.inert = false;
+    },
+
+    /** The same notebook, changed on another device. This one's own undo
+     *  steps back over it, and its view stays where it is. */
+    async receive(content) {
+      const found = decodeNotebookContent(content);
+      if (!canvas || !found) return;
+      mounting = true;
+      canvas.mirrorContent({ ...found, bookmarks: Array.isArray(found.bookmarks) ? found.bookmarks : undefined, proof: found.proof || null });
+      if (found.background) { background = { ...found.background }; dressPage(); }
+      await Promise.resolve();
+      body = null;
+      text = content;
+      mounting = false;
+    },
+
+    content: () => (text ??= canvas ? encode() : ""),
+    /** Whether `content` is a page nothing was put on. */
+    isEmpty(content) {
+      const found = decodeNotebookContent(content);
+      return found ? !found.shapes.length : !content.trim();
+    },
+  };
+}

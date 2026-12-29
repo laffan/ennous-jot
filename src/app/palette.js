@@ -137,7 +137,7 @@ export function createPalette(state, session, actions, shell) {
       { label: "New notebook", group: "New", key: s.shortcutNewNotebook, also: "draw sketch canvas", run: say("new-notebook") },
 
       doc && mode("Focus mode", state.focusMode, () => state.toggleFocus(), s.shortcutToggleFocus, "sentence dim"),
-      mode("Zen Focus", state.zenFocus, () => state.toggleZenFocus(), s.shortcutZenFocus, "fullscreen"),
+      doc && mode("Zen Focus", state.zenFocus, () => state.toggleZenFocus(), s.shortcutZenFocus, "fullscreen"),
       doc && mode("Typewriter scrolling", state.typewriterMode, () => state.toggleTypewriter(), s.shortcutTypewriter),
       doc && (state.ratchetMode
         ? { label: "End Ratchet", group: "Writing", run: () => state.stopRatchet() }
