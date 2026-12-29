@@ -2,7 +2,7 @@
   "want": [
     "src/editor/multi-cursor.js", "src/editor/default-keymap.js", "src/editor/plain-copy.js", "src/editor/wrap-on-selection.js",
     "src/editor/formatting.js", "src/editor/caret-rest.js", "src/editor/caret-follow.js", "src/editor/heading-indent.js",
-    "src/editor/find-decorations.js", "src/editor/quick-find.js", "src/editor/select-instance-highlight.js", "src/editor/comment-plugins.js",
+    "src/editor/find-decorations.js", "src/editor/flash-range.js", "src/editor/quick-find.js", "src/sidebar/find-panel-search.js", "src/editor/select-instance-highlight.js", "src/editor/comment-plugins.js",
     "src/editor/image-paste.js", "src/editor/image-preview.js", "src/editor/google-docs/paste-extension.js", "src/editor/phone-text-input.js",
     "src/editor/system-text-checks.js", "src/editor/markdown-highlight.js", "src/editor/markdown-extensions.js", "src/editor/flag-highlight.js",
     "src/editor/block-cursor.js", "src/editor/ratchet.js", "src/editor/line-indicator.js", "src/editor/folding.js", "src/editor/fold-arrow.js",

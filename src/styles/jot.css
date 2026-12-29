@@ -48,6 +48,13 @@ html:not(.mac) #drag-region { display: none; }
   white-space: nowrap;
 }
 
+/* Where a search has landed: a little brighter than its other matches, and
+   then one of them. On a canvas it is a box over the words. */
+.cm-flash-range { animation-name: jot-land; }
+.jot-nb-match { position: absolute; z-index: 1; border-radius: 6px; background: rgb(255 215 0 / .16); pointer-events: none; }
+.jot-nb-match.is-here { animation: jot-land 1.6s ease-out; }
+@keyframes jot-land { 0%, 35% { background: rgb(255 215 0 / .35); } }
+
 /* ---- The buttons ---- */
 
 #bar {
@@ -114,6 +121,7 @@ html.mac .jot-side-head { padding-top: 38px; }
 .jot-row-title > svg { width: 15px; height: 15px; color: var(--ui-ink-2); }
 .jot-row > time { font-size: 11px; color: var(--ui-ink-2); font-variant-numeric: tabular-nums; }
 .jot-row-line { grid-column: 1 / -1; min-height: 1.4em; overflow: hidden; font-size: 12px; color: var(--ui-ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.jot-row mark { background: rgb(255 215 0 / .25); color: inherit; border-radius: 2px; }
 .jot-row-under {
   position: absolute; left: 8px; right: 8px; display: flex; align-items: center; gap: 8px; padding: 0 18px;
   border-radius: var(--ui-radius); background: var(--ui-field); color: var(--ui-ink-2); font-weight: 600;
@@ -161,11 +169,11 @@ html:not(.narrow) .jot-side-foot > [data-do="new-doc"] { display: none; }
 .jot-settings > .ui-dialog-foot { display: none; }
 .jot-settings [data-tabs] { margin-left: auto; }
 .jot-settings-page { height: 100%; overflow-y: auto; margin-right: -12px; padding: 0 12px 12px 0; }
-/* A group's name stands over its rows: larger than they are, with room above
-   it and a full line under. The rows' own lines are faint. */
-.jot-settings-page :is(.ui-section, .style-section) { margin-top: 32px; }
-.jot-settings-page :is(.ui-section, .style-section) > .ui-label { padding-bottom: 6px; border-bottom: 1px solid var(--ui-ink); font-size: 17px; font-weight: 700; line-height: 1.3; }
-.jot-settings-page .ui-section > .ui-label + .ui-help { padding-top: 10px; }
+/* A group's name is the size of its rows. What sets it apart is its weight,
+   the room above it and the full line under; the rows' own lines are faint. */
+.jot-settings-page :is(.ui-section, .style-section) { margin-top: 28px; }
+.jot-settings-page :is(.ui-section, .style-section) > .ui-label { padding-bottom: 6px; border-bottom: 1px solid var(--ui-ink); font-weight: 700; }
+.jot-settings-page [data-cloud] > .ui-help { padding-top: 10px; }
 .jot-settings-page > .ui-section:first-child, .jot-shortcuts > .ui-section:first-child, .style-section:first-child { margin-top: 8px; }
 .jot-settings-page .style-section { padding: 0; border-top: 0; }
 .jot-settings-page .ui-row + .ui-row { border-top: 1px solid var(--ui-line); }
@@ -179,8 +187,15 @@ html:not(.narrow) .jot-side-foot > [data-do="new-doc"] { display: none; }
 /* The half you are in. */
 [data-theme="dark"] .jot-style-cards .is-light, [data-theme="light"] .jot-style-cards .is-dark { display: none; }
 .jot-style-tools { flex: none; display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--ui-line); padding-top: 8px; }
-.jot-style-tools > .ui-label { flex: 1; font-size: 15px; }
+.jot-style-tools > .ui-label { flex: 1; font-weight: 700; }
 .jot-style-form { flex: 1; padding: 0 0 12px; }
+
+/* What a refresh from iCloud would bring. */
+.jot-cloud-list { max-height: 260px; margin: 12px 0; padding: 0; overflow-y: auto; border-block: 1px solid var(--ui-line); overscroll-behavior: contain; list-style: none; }
+.jot-cloud-list > li { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; }
+.jot-cloud-list > li + li { border-top: 1px solid var(--ui-line); }
+.jot-cloud-list b { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.jot-cloud-list span { flex: none; }
 
 /* Zen's way out where there is no Escape. */
 .zen-touch-exit { display: none; position: absolute; top: calc(var(--safe-top) + 8px); right: 12px; z-index: 5; width: 44px; height: 44px; opacity: 0.5; color: inherit; background: none; border: 0; }

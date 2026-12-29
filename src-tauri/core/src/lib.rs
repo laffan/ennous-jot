@@ -2,6 +2,7 @@
 //!
 //! - `library`: the items. A folder says where an item is (Inbox, Pinned,
 //!   Archive, Trash), its file name says which one it is.
+//! - `mirror`: between that library and a copy of this device's own.
 //! - `store`: settings and styles, kept beside the items so they sync.
 //! - `icloud`: where the containers are, and what is really on this device.
 //! - `desks`, `handoff`: getting an item into a desk of Ennous's.
@@ -18,6 +19,7 @@ pub mod handoff;
 pub mod icloud;
 pub mod images;
 pub mod library;
+pub mod mirror;
 pub mod names;
 pub mod store;
 pub mod titles;

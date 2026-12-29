@@ -7,7 +7,9 @@
 import { NotesCanvas, setNotebookPencilOnly, toggleNotebookEraser } from "../notebook/notes-canvas.ts";
 import { assembleNotebookContent, decodeNotebookContent, encodeNotebookBody } from "../notebook/notebook-content.ts";
 import { computeNotebookSettings } from "../notebook/notebook-style-settings.js";
+import { canvasToScreen, getShapeBounds } from "../notebook/utils.ts";
 import { onPencilTap } from "./native.js";
+import { matchesIn } from "./search-match.js";
 
 /** Ennous's first brush and its highlighter, so a stroke drawn here is
  *  one it has the brush for. */
@@ -47,8 +49,18 @@ export async function createNotebookHalf(state, schedule) {
     if (typeof background.snapGridSize === "number") s.setSnapGridSize(background.snapGridSize);
     s.notify("theme");
   }
-  state.on("theme-changed", dress);
-  state.on("settings-changed", dress);
+  // The canvas is told its shapes changed whenever it is dressed, and that
+  // is no change to keep: any setting, the item last opened among them,
+  // would save the notebook again and bring it to the top of the list. In
+  // a turn of its own, so that no real change is waiting to be told of too.
+  let dressing = false;
+  const redress = () => queueMicrotask(() => {
+    dressing = true;
+    dress();
+    queueMicrotask(() => { dressing = false; });
+  });
+  state.on("theme-changed", redress);
+  state.on("settings-changed", redress);
   document.addEventListener("notebook-bg-changed", (e) => {
     const { state: of, pattern, spacing, opacity, rotationEnabled, snapToGrid, snapGridSize } = e.detail || {};
     if (!canvas || (of && of !== canvas.state)) return;
@@ -66,7 +78,7 @@ export async function createNotebookHalf(state, schedule) {
     schedule();
   }
   container.addEventListener("notebook-change", () => {
-    if (mounting) return;
+    if (mounting || dressing) return;
     body = null;
     changed();
   });
@@ -112,7 +124,28 @@ export async function createNotebookHalf(state, schedule) {
   state.on("notebook-undo", () => canvas?.state.undo());
   state.on("notebook-redo", () => canvas?.state.redo());
 
+  // ---- What a search found ----
+  let shown = null; // the box last gone to
+  /** A box over each shape with the words in it. The words themselves are
+   *  paint, and can't be lit one by one. */
+  function light(shapes) {
+    const { state: s } = canvas;
+    for (const shape of shapes) {
+      const b = getShapeBounds(shape, s.fontFamily);
+      const at = [[b.minX, b.minY], [b.maxX, b.minY], [b.minX, b.maxY], [b.maxX, b.maxY]].map(([x, y]) => canvasToScreen({ x, y }, s.camera));
+      const [left, top] = [Math.min(...at.map((p) => p.x)), Math.min(...at.map((p) => p.y))];
+      const box = document.createElement("div");
+      box.className = `jot-nb-match${shape.id === shown ? " is-here" : ""}`;
+      Object.assign(box.style, { left: `${left - 4}px`, top: `${top - 4}px`, width: `${Math.max(...at.map((p) => p.x)) - left + 8}px`, height: `${Math.max(...at.map((p) => p.y)) - top + 8}px` });
+      container.append(box);
+    }
+  }
+  const unlight = () => { for (const box of container.querySelectorAll(".jot-nb-match")) box.remove(); };
+  container.addEventListener("pointerdown", unlight, true);
+
   function destroy() {
+    unlight();
+    shown = null;
     clearTimeout(penTimer);
     canvas?.destroy();
     canvas = null;
@@ -184,6 +217,30 @@ export async function createNotebookHalf(state, schedule) {
       body = null;
       text = content;
       mounting = false;
+    },
+
+    /** Bring what a search found into view and light it: the "first", or
+     *  the "next" after the last one shown. "" puts the light out. */
+    light(query, go = "") {
+      if (!canvas) return;
+      unlight();
+      if (!query || !go) return;
+      const all = canvas.state.shapes.filter((shape) => shape.text && matchesIn(shape.text, query).length);
+      if (!all.length) return;
+      const next = (go === "next" ? all.findIndex((shape) => shape.id === shown) + 1 : 0) % all.length;
+      shown = all[next].id;
+      canvas.state.focusShape(shown);
+      canvas.state.selectedIds = new Set();
+      canvas.state.notify("selectedIds");
+      light(all);
+      // The boxes don't move with the page, so they go when it does. Its
+      // move just now is told of at the end of this turn.
+      const { state: s } = canvas;
+      queueMicrotask(() => s.addEventListener("change", function moved(e) {
+        if (!e.detail?.keys?.includes("camera")) return;
+        s.removeEventListener("change", moved);
+        unlight();
+      }));
     },
 
     content: () => (text ??= canvas ? encode() : ""),

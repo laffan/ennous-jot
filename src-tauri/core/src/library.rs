@@ -78,6 +78,14 @@ pub enum Saved {
     Gone,
 }
 
+/// An item a search found. `line` is the one with the words in it, or
+/// empty when they are in the title, which is shown anyway.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct Found {
+    pub id: String,
+    pub line: String,
+}
+
 /// What was read out of a file last time, so listing reads only what is new.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 struct Seen {
@@ -87,15 +95,15 @@ struct Seen {
     excerpt: String,
 }
 
-struct Entry {
-    path: PathBuf,
-    id: String,
-    kind: Kind,
-    place: Place,
-    named: String,
-    modified: u64,
+pub(crate) struct Entry {
+    pub path: PathBuf,
+    pub id: String,
+    pub kind: Kind,
+    pub place: Place,
+    pub named: String,
+    pub modified: u64,
     len: u64,
-    here: bool,
+    pub here: bool,
 }
 
 pub struct Library {
@@ -105,8 +113,8 @@ pub struct Library {
     dirty: bool,
 }
 
-type Res<T> = Result<T, String>;
-fn err(e: impl std::fmt::Display) -> String {
+pub(crate) type Res<T> = Result<T, String>;
+pub(crate) fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
@@ -137,7 +145,7 @@ impl Library {
         self.root.join(".jot")
     }
 
-    fn entries(&self) -> Vec<Entry> {
+    pub(crate) fn entries(&self) -> Vec<Entry> {
         let mut out: Vec<Entry> = Vec::new();
         let mut at: HashMap<String, usize> = HashMap::new();
         for place in Place::ALL {
@@ -176,7 +184,7 @@ impl Library {
         self.entries().into_iter().find(|e| e.id == id)
     }
 
-    fn describe(&mut self, e: &Entry) -> Item {
+    pub(crate) fn describe(&mut self, e: &Entry) -> Item {
         let mut title = e.named.clone();
         let mut excerpt = String::new();
         let key = e.id.clone();
@@ -224,23 +232,21 @@ impl Library {
         items
     }
 
-    /// The items with every word of `query` in them, whatever its case.
-    /// What is still in iCloud can't be looked into.
-    pub fn search(&self, query: &str) -> Vec<String> {
+    /// The items with every word of `query` in them, whatever its case, and
+    /// where. What is still in iCloud can't be looked into.
+    pub fn search(&self, query: &str) -> Vec<Found> {
         let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
         if words.is_empty() {
             return Vec::new();
         }
-        let has_all = |e: &Entry| {
-            let Ok((content, _)) = read_file(e) else { return false };
-            let text = match e.kind {
-                Kind::Doc => content,
-                Kind::Notebook => format!("{} {}", e.named, titles::all_words(&content)),
-            };
-            let text = text.to_lowercase();
-            words.iter().all(|w| text.contains(w))
+        let look = |e: &Entry| {
+            let (content, _) = read_file(e).ok()?;
+            let text = if e.kind == Kind::Doc { content } else { titles::all_words(&content) };
+            let all = format!("{} {}", if e.kind == Kind::Doc { "" } else { &e.named }, text).to_lowercase();
+            let line = || titles::line_with(&text, &words, e.kind == Kind::Doc);
+            words.iter().all(|w| all.contains(w)).then(|| Found { id: e.id.clone(), line: line() })
         };
-        self.entries().into_iter().filter(|e| e.here && has_all(e)).map(|e| e.id).collect()
+        self.entries().iter().filter(|e| e.here).filter_map(look).collect()
     }
 
     pub fn read(&mut self, id: &str) -> Res<Content> {
@@ -360,25 +366,6 @@ impl Library {
         }
         made
     }
-
-    /// Bring what was written while iCloud was off into this library.
-    /// Every name has its own id, so nothing can land on anything; a file
-    /// that is somehow there already stays, and so does its original.
-    pub fn take_in(&mut self, other: &Path) -> usize {
-        let mut moved = 0;
-        let dirs = Place::ALL.iter().map(|p| p.folder()).chain(["Images", ".jot"]);
-        for dir in dirs {
-            let Ok(files) = fs::read_dir(other.join(dir)) else { continue };
-            let _ = fs::create_dir_all(self.root.join(dir));
-            for file in files.flatten() {
-                let to = self.root.join(dir).join(file.file_name());
-                if !to.exists() && !placeholder_of(&to).exists() && move_file(&file.path(), &to).is_ok() {
-                    moved += 1;
-                }
-            }
-        }
-        moved
-    }
 }
 
 fn placeholder_of(path: &Path) -> PathBuf {
@@ -404,7 +391,7 @@ fn entry_of(dir: &Path, file: &fs::DirEntry, place: Place) -> Option<Entry> {
 
 /// The name a file keeps when it moves: with its id in it, from now on, if
 /// it came without one.
-fn file_of(e: &Entry) -> String {
+pub(crate) fn file_of(e: &Entry) -> String {
     let name = e.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     if name.contains(&format!("~{}.", e.id)) { name } else { file_name(&e.named, &e.id, e.kind) }
 }
@@ -430,7 +417,7 @@ fn read_file(e: &Entry) -> Res<(String, String)> {
 
 /// A rename, or a copy and a delete where the two are on different disks.
 /// The time of change survives either way.
-fn move_file(from: &Path, to: &Path) -> Res<()> {
+pub(crate) fn move_file(from: &Path, to: &Path) -> Res<()> {
     if let Some(dir) = to.parent() {
         fs::create_dir_all(dir).map_err(err)?;
     }
@@ -447,19 +434,24 @@ fn move_file(from: &Path, to: &Path) -> Res<()> {
     }
     let when = fs::metadata(from).and_then(|m| m.modified());
     fs::copy(from, to).map_err(err)?;
-    if let (Ok(when), Ok(f)) = (when, fs::File::options().write(true).open(to)) {
-        let _ = f.set_modified(when);
-    }
+    ago(to, ms(when));
     fs::remove_file(from).map_err(err)
 }
 
-fn remove(e: &Entry) -> Res<()> {
+/// Give a file the time of change it had somewhere else.
+pub(crate) fn ago(path: &Path, modified: u64) {
+    if let Ok(f) = fs::File::options().write(true).open(path) {
+        let _ = f.set_modified(UNIX_EPOCH + Duration::from_millis(modified));
+    }
+}
+
+pub(crate) fn remove(e: &Entry) -> Res<()> {
     let path = if e.path.exists() { e.path.clone() } else { placeholder_of(&e.path) };
     fs::remove_file(path).map_err(err)
 }
 
 /// None when it couldn't be kept; Some(true) when it became an item.
-fn keep_version(e: &Entry, version: &Path) -> Option<bool> {
+pub(crate) fn keep_version(e: &Entry, version: &Path) -> Option<bool> {
     let bytes = fs::read(version).ok()?;
     if fs::read(&e.path).ok()? == bytes {
         return Some(false);
@@ -469,10 +461,7 @@ fn keep_version(e: &Entry, version: &Path) -> Option<bool> {
     let to = e.path.with_file_name(file_name(&title, &id, e.kind));
     if !to.exists() {
         write_atomic(&to, &bytes).ok()?;
-        let when = UNIX_EPOCH + Duration::from_millis(e.modified.saturating_sub(1));
-        if let Ok(f) = fs::File::options().write(true).open(&to) {
-            let _ = f.set_modified(when);
-        }
+        ago(&to, e.modified.saturating_sub(1));
     }
     Some(true)
 }

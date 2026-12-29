@@ -6,7 +6,7 @@ Items are Ennous's own: docs are Markdown, notebooks are `.ennousnote`, styles a
 
 ## What is in it
 
-- **The list:** Inbox, with pinned items on top; Archive; Trash. Swipe a row to archive or pin it, with a finger or on a trackpad; hold it, or right-click, for the rest. Search looks in the text as well.
+- **The list:** Inbox, with pinned items on top; Archive; Trash. Swipe a row to archive or pin it, with a finger or on a trackpad; hold it, or right-click, for the rest. Search looks in the text as well: each row shows the line that matched, and the item opens at it with the matches lit. Pressing the open row goes on to the next one.
 - **Docs:** Ennous's editor with its shortcuts, focus mode, Zen Focus, Campfire Cursor, typewriter scrolling, Ratchet and private mode. Their options are in Settings → Editor. ⌘ tapped three times lights the campfire and puts it out.
 - **Notebooks:** Ennous's canvas and toolbar with one brush and one highlighter, and without split, grab, bookmarks and layers. **Share…** in the palette (**Export…** on a Mac) makes a PNG, JPG, PDF or `.ennousnote` of what is selected, what is on screen, or everything.
 - **Styles:** choose, import, duplicate; edit text, headings and caret. Whatever else a style has (background, effects) is drawn, and is edited in Ennous.
@@ -35,7 +35,7 @@ npm install
 npm run tauri dev      # on a Mac
 ```
 
-`npm run dev` alone runs the page in a browser at `localhost:5183`, with a library in the browser's storage and pretend desks to send to. It is enough to try everything but iCloud. `npm run dev -- --host` prints an address to open in Safari on an iPhone or iPad on the same network.
+`npm run dev` alone runs the page in a browser at `localhost:5183`, with a library in the browser's storage and pretend desks to send to. It is enough to try everything but iCloud, and that can be pretended: `localStorage["jot.cloud"] = localStorage["jot.library"]`, and reload. `npm run dev -- --host` prints an address to open in Safari on an iPhone or iPad on the same network.
 
 ### Once, for iCloud
 
@@ -83,6 +83,10 @@ iCloud Drive/Ennous Jot/
 The folder is the item's state and the eight characters after `~` are its identity, so iCloud can deliver files in any order and nothing has to agree with anything else. Archiving is a move. A file takes its doc's first line as its name when you leave the doc.
 
 **Saving names what it started from.** If the file has changed underneath, nothing is overwritten: the two edits are merged where they don't touch, and where they do the other version is kept as an item of its own and Jot says so. iCloud's own conflict versions come in the same way.
+
+**iCloud can be turned off**, for one device, in Settings → General. The library is then a folder in the app's own storage that starts as a copy of the one in iCloud. **Refresh from iCloud** makes it one again: it lists what would come, asks, and puts what it replaces in the Trash. Turning iCloud on adds what was written meanwhile. What was copied is noted, so an item changed on one side only is that side's, and one changed on both is kept twice (`core/src/mirror.rs`). With iCloud on there is no second copy to replace, and a refresh fetches what is missing or old.
+
+"On" in Settings means that the system gave Jot its folder. Whether what is in it has reached iCloud is asked of each file, and said beside it.
 
 **Settings sync key by key**, each with the time it was changed. What belongs to a device (text size, column width, whether the list is open) stays on it.
 

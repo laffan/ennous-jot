@@ -66,6 +66,44 @@ pub fn load(dir: &Path, name: &str) -> Map<String, Value> {
     store.alive()
 }
 
+/// What is set, only looked at. None where there is nothing to read.
+pub fn peek(dir: &Path, name: &str) -> Option<Map<String, Value>> {
+    read(&path(dir, name)).map(|s| s.alive())
+}
+
+/// Make the store in `to` the one in `from`, times and all, if there is one.
+pub fn replace(from: &Path, to: &Path, name: &str) -> Result<(), String> {
+    match read(&path(from, name)) {
+        Some(store) => save(&path(to, name), &store),
+        None => Ok(()),
+    }
+}
+
+/// Fold the store in `from` into the one in `to`, the later change of each
+/// key winning. `from` goes, unless the other can't be read yet.
+pub fn join(from: &Path, to: &Path, name: &str) {
+    let (mine, file) = (path(from, name), path(to, name));
+    let Some(store) = read(&mine) else { return };
+    let mut there = match read(&file) {
+        Some(store) => store,
+        None if is_somewhere(to, name) => {
+            icloud::start_download(&file);
+            return;
+        }
+        None => Store::default(),
+    };
+    let before = there.clone();
+    there.absorb(store);
+    if there == before || save(&file, &there).is_ok() {
+        let _ = fs::remove_file(mine);
+    }
+}
+
+/// There, or listed by iCloud, whether or not it can be read.
+fn is_somewhere(dir: &Path, name: &str) -> bool {
+    path(dir, name).exists() || dir.join(format!(".{name}.json.icloud")).exists()
+}
+
 fn save(file: &Path, store: &Store) -> Result<(), String> {
     if let Some(dir) = file.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -79,7 +117,7 @@ pub fn update(dir: &Path, name: &str, patch: Map<String, Value>, now: u64) -> Re
     let file = path(dir, name);
     let mut store = match read(&file) {
         Some(store) => store,
-        None if file.exists() || dir.join(format!(".{name}.json.icloud")).exists() => {
+        None if is_somewhere(dir, name) => {
             icloud::start_download(&file);
             return Err("Settings are still on their way from iCloud.".into());
         }

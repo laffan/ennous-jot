@@ -2,7 +2,7 @@
  * A Doc's title and the line under it, as src-tauri/core/src/titles.rs
  * reads them. The list needs them while you type, before anything is saved.
  */
-function plain(line) {
+export function plain(line) {
   let s = line.trim();
   for (;;) {
     const before = s;

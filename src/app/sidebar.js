@@ -8,6 +8,7 @@ import { openMenu } from "../ui/menu.js";
 import { rectAnchor } from "../ui/popover.js";
 import * as icons from "./icons.js";
 import { installRowSwipe } from "./row-swipe.js";
+import { marked, snippet } from "./search-match.js";
 import { docTitle, shortTime } from "./titles.js";
 import { haptic } from "./native.js";
 
@@ -23,7 +24,8 @@ export function createSidebar(state, session, actions, shell) {
   const el = document.getElementById("sidebar");
   let place = "inbox";
   let query = "";
-  let found = null; // ids whose text matches, once the library has looked
+  let found = null; // id → the line that matches, once the library has looked
+  let lit = false; // whether the open item shows what matched
   let typed = null; // the open Doc's title as it is being written
 
   el.innerHTML = `
@@ -51,19 +53,19 @@ export function createSidebar(state, session, actions, shell) {
     const { title, excerpt } = isOpen && typed ? typed : item;
     const mark = item.kind === "notebook" ? icons.NEW_NOTEBOOK : "";
     const where = showPlace && item.place !== "inbox" ? `${NAMES[item.place]} · ` : "";
-    const line = item.here ? excerpt : "In iCloud";
+    // While searching, the line is the one the words are in.
+    const line = !item.here ? "In iCloud" : query ? snippet(found?.get(item.id) || "", query) || snippet(excerpt, query) || escAttr(excerpt) : escAttr(excerpt);
     return `<div class="jot-row" role="listitem" tabindex="0" data-id="${escAttr(item.id)}"${isOpen ? ' aria-current="true"' : ""}>
-      <span class="jot-row-title">${mark}<b>${escAttr(title || "Untitled")}</b></span>
+      <span class="jot-row-title">${mark}<b>${marked(title || "Untitled", query)}</b></span>
       <time>${shortTime(item.modified)}</time>
-      <span class="jot-row-line">${escAttr(where + line)}</span>
+      <span class="jot-row-line">${where}${line}</span>
     </div>`;
   }
 
   function shown() {
     if (query) {
       const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-      const ids = new Set(found || []);
-      return state.items.filter((i) => i.place !== "trash" && (ids.has(i.id) || words.every((w) => `${i.title} ${i.excerpt}`.toLowerCase().includes(w))));
+      return state.items.filter((i) => i.place !== "trash" && (found?.has(i.id) || words.every((w) => `${i.title} ${i.excerpt}`.toLowerCase().includes(w))));
     }
     return state.items.filter((i) => i.place === place || (place === "inbox" && i.place === "pinned"));
   }
@@ -89,8 +91,21 @@ export function createSidebar(state, session, actions, shell) {
   function openRow(row) {
     const item = itemOf(row);
     if (!item || row.dataset.swiped) return;
-    void session.openItem(item.id, { focus: !shell.isPhone && !shell.isTouch });
+    // The one that is open already goes on to its next match.
+    const go = item.id === session.openId ? "next" : "first";
+    const looked = query;
+    void session.openItem(item.id, { focus: !shell.isPhone && !shell.isTouch }).then(() => {
+      if (looked && session.openId === item.id) light(looked, go);
+    });
     shell.closeDrawer();
+  }
+
+  /** What matched, in the item that is open, until it is written in or the
+   *  search is over. */
+  function light(words, go = "") {
+    if (!words && !lit) return;
+    lit = !!words;
+    session.light(words, go);
   }
 
   function menuOf(item) {
@@ -172,13 +187,14 @@ export function createSidebar(state, session, actions, shell) {
     render();
     list.scrollTop = 0;
     const mine = ++looking;
-    if (query.length < 2) return;
+    if (query.length < 2) { light(""); return; }
     setTimeout(async () => {
       if (mine !== looking) return;
-      const ids = await session.search(query).catch(() => null);
+      const all = await session.search(query).catch(() => []);
       if (mine !== looking) return;
-      found = ids;
+      found = new Map(all.map((f) => [f.id, f.line]));
       render();
+      light(shown().some((i) => i.id === session.openId) ? query : "");
     }, 160);
   });
   field.addEventListener("keydown", (e) => {
@@ -212,6 +228,7 @@ export function createSidebar(state, session, actions, shell) {
   state.on("items-changed", render);
   state.on("item-opened", () => { typed = null; render(); });
   state.on("doc-typed", (text) => {
+    light("");
     typed = docTitle(text);
     const row = list.querySelector('.jot-row[aria-current="true"]');
     if (!row) return;

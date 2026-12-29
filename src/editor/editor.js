@@ -8,7 +8,10 @@ import { getActiveTheme } from "../themes/index.js";
 import {
   buildShortcutExtension, createBaseExtensions, headingHighlight, isProgrammaticUpdate, programmaticAnnotations, readOnly,
 } from "./base-extensions.js";
+import { matchesIn } from "../app/search-match.js";
 import { applyBlockCursor } from "./block-cursor.js";
+import { setFindHighlights, setFindHighlightsEffect } from "./find-decorations.js";
+import { flashRange } from "./flash-range.js";
 import { bindLineIndicatorToContainer } from "./line-indicator.js";
 import { applyEditorScrollerPadding, applyFullscreen, applyModes, publishColumn, updateRatchetTimer } from "./modes.js";
 import { createMainEditorRunway } from "./plugins/bottom-runway.js";
@@ -163,6 +166,8 @@ export function createEditor(container, state, onEdit) {
       view.dispatch({ effects: [
         ...live.map(([c, value]) => c.reconfigure(value || [])),
         editableComp.reconfigure(locked ? readOnly : []),
+        // What a search had lit when this one was put away.
+        setFindHighlightsEffect.of({ matches: [], current: -1 }),
       ] });
       become(text);
       if (state.typewriterMode) ensureTypewriterRunway(view, state);
@@ -181,6 +186,18 @@ export function createEditor(container, state, onEdit) {
     receive(text) {
       become(text);
       if (state.typewriterMode) ensureTypewriterRunway(view, state);
+    },
+    /** Light what a search found in here; "" puts it out. With `go` one of
+     *  them comes into view, the caret with it: "first", or the "next"
+     *  after the caret, and round to the first again. */
+    light(query, go = "") {
+      const all = query ? matchesIn(editor.getContent(), query) : [];
+      setFindHighlights(view, all, -1);
+      if (!go || !all.length) return;
+      const { head } = view.state.selection.main;
+      const to = (go === "next" && all.find((m) => m.from > head)) || all[0];
+      view.dispatch({ selection: { anchor: to.from }, effects: EditorView.scrollIntoView(to.from, { y: "center" }) });
+      flashRange(view, to.from, to.to);
     },
     focus: () => view.focus(),
   };

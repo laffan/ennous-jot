@@ -8,6 +8,8 @@ const DONE = { inbox: "Moved to the Inbox", archive: "Archived", trash: "Moved t
 export function createActions(state, session) {
   const failed = (e) => toast(String(e?.message || e), "error");
 
+  const gone = () => (state.runtime.cloud === "ready" && state.runtime.cloudOn !== false ? "will be gone from all your devices" : "will be gone");
+
   /** The open item, kept: null for a Doc with nothing in it. */
   async function current() {
     await session.save();
@@ -48,7 +50,7 @@ export function createActions(state, session) {
     },
     remove(item) {
       showConfirmModal({
-        title: "Delete for good", message: `“${item.title}” will be gone from all your devices.`, confirmLabel: "Delete",
+        title: "Delete for good", message: `“${item.title}” ${gone()}.`, confirmLabel: "Delete",
         onConfirm: () => session.remove(item.id).catch(failed),
       });
     },
@@ -56,7 +58,7 @@ export function createActions(state, session) {
       const n = state.items.filter((i) => i.place === "trash").length;
       if (!n) return;
       showConfirmModal({
-        title: "Empty the Trash", message: `${n === 1 ? "One item" : `${n} items`} will be gone from all your devices.`, confirmLabel: "Empty",
+        title: "Empty the Trash", message: `${n === 1 ? "One item" : `${n} items`} ${gone()}.`, confirmLabel: "Empty",
         onConfirm: () => session.emptyTrash().catch(failed),
       });
     },

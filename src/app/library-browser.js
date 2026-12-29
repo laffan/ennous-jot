@@ -1,12 +1,14 @@
 /* global localStorage */
 /** The library in localStorage, for a browser. Same answers as Rust's. */
+import { createBrowserCloud } from "./library-browser-cloud.js";
+import { lineAbout } from "./search-match.js";
 import { docTitle } from "./titles.js";
 
 export function createBrowserLibrary(storage = localStorage) {
-  const KEY = "jot.library";
   const blank = () => ({ items: {}, images: {}, stores: { settings: {}, styles: {} }, sent: [] });
-  const load = () => { try { return { ...blank(), ...JSON.parse(storage.getItem(KEY) || "{}") }; } catch { return blank(); } };
-  const save = (db) => storage.setItem(KEY, JSON.stringify(db));
+  const load = (key = cloud.key()) => { try { return { ...blank(), ...JSON.parse(storage.getItem(key) || "{}") }; } catch { return blank(); } };
+  const save = (db, key = cloud.key()) => storage.setItem(key, JSON.stringify(db));
+  const cloud = createBrowserCloud(storage, { load, save, describe });
   const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return `${h}-${s.length}`; };
   const listeners = new Set();
 
@@ -32,12 +34,13 @@ export function createBrowserLibrary(storage = localStorage) {
   const lib = {
     async open() {
       const db = load();
-      return { icloud: "unsupported", root: "this browser", items: list(), ...db.stores };
+      return { ...cloud.status(), root: "this browser", items: list(), ...db.stores };
     },
     list: async () => list(),
     async search(query) {
       const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-      return Object.values(load().items).filter((r) => words.every((w) => `${r.title} ${r.content}`.toLowerCase().includes(w))).map((r) => r.id);
+      return Object.values(load().items).filter((r) => words.every((w) => `${r.title} ${r.content}`.toLowerCase().includes(w)))
+        .map((r) => ({ id: r.id, line: lineAbout(r, words) }));
     },
     async read(id) { const r = row(load(), id); return { item: describe(r), content: r.content, hash: hash(r.content) }; },
     async create(kind, place, title, content) {
@@ -94,7 +97,11 @@ export function createBrowserLibrary(storage = localStorage) {
       return [d("Writing", "Writing"), d("Garden", "Garden"), d("d1", "Notes to self", "ipad", "iPad", true), d("d2", "Drafts", "mac", "MacBook Air")];
     },
     async send(id, desk) { const db = load(); db.sent.push({ id, desk, content: row(db, id).content }); save(db); },
-    async onChange(fn) { listeners.add(fn); window.addEventListener("storage", (e) => { if (e.key === KEY) fn(); }); },
+    useCloud: cloud.useCloud,
+    cloudStanding: cloud.cloudStanding,
+    cloudPreview: cloud.cloudPreview,
+    cloudRefresh: cloud.cloudRefresh,
+    async onChange(fn) { listeners.add(fn); window.addEventListener("storage", (e) => { if (e.key === cloud.key()) fn(); }); },
     /** For the tests: something happened on another device. */
     elsewhere(fn) { const db = load(); fn(db); save(db); for (const l of listeners) l(); },
   };

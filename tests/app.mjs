@@ -1,95 +1,13 @@
 /**
  * The app in a browser, over the library in localStorage: what writing,
- * filing, sending and syncing do to what is kept. `npm test` runs it.
- * It needs Playwright with a Chromium (`npm i --no-save playwright && npx
- * playwright install chromium`, or JOT_PLAYWRIGHT_MODULE).
+ * filing, sending and syncing do to what is kept. `npm test` runs it, and
+ * `node tests/app.mjs "part of a name"` one of them.
  */
 /* global localStorage, __jot */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import JSZip from "jszip";
-import { createServer } from "vite";
-
-const { chromium, devices } = createRequire(import.meta.url)(process.env.JOT_PLAYWRIGHT_MODULE || "playwright");
-const only = process.argv[2];
-const server = await createServer({ server: { port: 5199, strictPort: false }, logLevel: "error" });
-await server.listen();
-const base = server.resolvedUrls.local[0];
-const browser = await chromium.launch();
-
-const PHONE = { ...devices["iPhone 15 Pro"] };
-delete PHONE.defaultBrowserType;
-
-const row = (id, kind, place, content, title = "") => [id, { id, kind, place, title, content, modified: Date.now() - 3600000 - Number(id.at(-1)) * 60000 }];
-const SEED = Object.fromEntries([
-  row("aaaaaaa1", "doc", "pinned", "Pinned one\n\nWords"),
-  row("aaaaaaa2", "doc", "inbox", "# A heading\n\nFirst line.\n\nLast line."),
-  row("aaaaaaa3", "doc", "inbox", "Shopping\n\n- milk"),
-  row("aaaaaaa4", "doc", "archive", "Old thing"),
-  row("aaaaaaa5", "doc", "trash", "Thrown away"),
-]);
-
-async function open(options = {}, { settings = {}, items = SEED } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1000, height: 700 }, ...options });
-  const page = await context.newPage();
-  page.setDefaultTimeout(5000);
-  page.errors = [];
-  page.on("pageerror", (e) => page.errors.push(e.stack));
-  page.on("console", (m) => { if (m.type() === "error") page.errors.push(m.text()); });
-  await page.addInitScript(([seed, kept]) => {
-    if (localStorage.getItem("jot.library")) return;
-    localStorage.setItem("jot.library", JSON.stringify({ items: seed, images: {}, stores: { settings: kept, styles: {} }, sent: [] }));
-  }, [items, Object.fromEntries(Object.entries(settings).map(([k, value]) => [k, value]))]);
-  await page.goto(base);
-  await page.waitForFunction(() => window.__jot?.state.runtime.ready);
-  page.db = () => page.evaluate(() => JSON.parse(localStorage.getItem("jot.library")));
-  page.kept = async () => {
-    await page.evaluate(async () => { await __jot.session.save(); await __jot.session.settled(); });
-    return page.db();
-  };
-  /** Another device wrote to the library. */
-  page.elsewhere = (change) => page.evaluate(async (source) => {
-    const { getLibrary } = await import("/src/app/library.js");
-    (await getLibrary()).elsewhere(new Function("db", source));
-    await new Promise((r) => { setTimeout(r, 400); });
-    await __jot.session.settled();
-  }, change);
-  page.text = () => page.evaluate(() => __jot.editor.getContent());
-  page.item = (id) => page.locator(`.jot-row[data-id="${id}"]`);
-  return page;
-}
-const newest = (db) => Object.values(db.items).filter((i) => !SEED[i.id]);
-const commandP = (page) => page.keyboard.press("Control+p");
-async function command(page, words) {
-  await commandP(page);
-  await page.keyboard.type(words);
-  await page.keyboard.press("Enter");
-}
-async function swipe(page, id, by) {
-  const box = await page.item(id).boundingBox();
-  const cdp = await page.context().newCDPSession(page);
-  const y = box.y + box.height / 2;
-  const from = by < 0 ? box.x + box.width - 20 : box.x + 40;
-  const send = (type, x) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x == null ? [] : [{ x, y }] });
-  await send("touchStart", from);
-  for (let i = 1; i <= 8; i++) await send("touchMove", from + (by * i) / 8);
-  await send("touchEnd");
-  await page.waitForTimeout(500);
-}
-
-/** Two fingers on a trackpad: `by` in steps, and then the glide. */
-async function trackpad(page, id, by, { down = 0, glide = [] } = {}) {
-  const box = await page.item(id).boundingBox();
-  // From inside the page: over the wire, a busy machine leaves gaps between
-  // them that say the fingers have left.
-  await page.evaluate(async ({ x, y, steps }) => {
-    for (const [deltaX, deltaY] of steps) {
-      document.elementFromPoint(x, y).dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, clientX: x, clientY: y, bubbles: true, cancelable: true }));
-      await new Promise((r) => { setTimeout(r, 14); });
-    }
-  }, { x: box.x + box.width / 2, y: box.y + box.height / 2, steps: [...Array.from({ length: 10 }, () => [-by / 10, down / 10]), ...glide.map((g) => [g, 0])] });
-}
+import { command, commandP, newest, open, PHONE, row, runAll, SEED, swipe, trackpad } from "./harness.mjs";
 
 const tests = {
   async "typing at once makes a doc, and an empty one is never kept"() {
@@ -235,14 +153,145 @@ const tests = {
     return page;
   },
 
-  async "search finds what a row doesn't show"() {
-    const page = await open();
-    await page.keyboard.press("Control+Shift+F");
-    await page.keyboard.type("last line");
-    await page.waitForTimeout(400);
+  async "search shows what it found, in the list and in the item"() {
+    const long = `# Rivers\n\n${"Something else.\n\n".repeat(60)}The brown cow, the margin.\n\n${"More.\n\n".repeat(60)}A cow, brown.`;
+    const text = (id, words, y) => ({ id, type: "text", text: words, position: { x: 1800, y }, fontSize: 16, color: "#000000", maxWidth: 160, layerId: "l1" });
+    const canvas = JSON.stringify({ format: "ennousnote", version: 1, camera: { x: 0, y: 0, zoom: 1 }, layers: [{ id: "l1", name: "One", hidden: false, locked: false }], shapes: [text("a", "a brown cow", 100), text("b", "else", 1500), text("c", "Brown cow", 2400)] });
+    const page = await open({}, { items: { ...SEED, ...Object.fromEntries([row("bbbbbbb1", "doc", "archive", long), row("bbbbbbb2", "notebook", "inbox", canvas, "Farm")]) } });
+    const before = await page.db();
+    const line = (id) => page.item(id).locator(".jot-row-line");
+    const lit = () => page.locator(".cm-content .cm-find-match").allTextContents();
+    const search = async (words) => {
+      await page.keyboard.press("Control+Shift+F");
+      await page.locator("#sidebar input").fill(words);
+      await page.waitForTimeout(400);
+    };
+    await search("last line");
     assert.deepEqual(await page.locator(".jot-row").evaluateAll((rows) => rows.map((r) => r.dataset.id)), ["aaaaaaa2"]);
+    assert.equal(await line("aaaaaaa2").innerHTML(), "<mark>Last line</mark>.");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => __jot.session.openId === "aaaaaaa2");
+    assert.deepEqual(await lit(), ["Last line"]);
+
+    // The phrase, when it is there in one piece; and into view.
+    await search("brown cow");
+    assert.deepEqual(await lit(), [], "this one has none of it");
+    assert.equal(await line("bbbbbbb1").innerHTML(), "Archive · The <mark>brown cow</mark>, the margin.");
+    await page.item("bbbbbbb1").click();
+    await page.waitForFunction(() => __jot.session.openId === "bbbbbbb1");
+    await page.waitForTimeout(100);
+    assert.deepEqual(await lit(), ["brown cow"]);
+    assert.ok(await page.locator(".cm-find-match").first().evaluate((el) => { const { top } = el.getBoundingClientRect(); return top > 150 && top < 550; }));
+    // Its words, when it isn't; and pressed again, the next.
+    await search("margin brown");
+    assert.equal(await line("bbbbbbb1").innerHTML(), "Archive · The <mark>brown</mark> cow, the <mark>margin</mark>.");
+    const caret = () => page.evaluate(() => { const { doc, selection: { main: { head } } } = __jot.editor.view.state; return doc.sliceString(head, head + 8); });
+    await page.item("bbbbbbb1").click(); await page.waitForTimeout(50);
+    assert.equal(await caret(), "margin.\n");
+    await page.item("bbbbbbb1").click(); await page.waitForTimeout(50);
+    assert.equal(await caret(), "brown.");
+    // Writing puts it out, and so does the end of the search.
+    await page.keyboard.type("x");
+    assert.deepEqual(await lit(), []);
+    await page.keyboard.press("Backspace");
+    await search("brown");
+    assert.notDeepEqual(await lit(), []);
+    await page.locator("#sidebar .jot-search-clear").click();
+    assert.deepEqual(await lit(), []);
+    assert.equal(await page.locator(".jot-row mark").count(), 0);
+
+    // On a canvas: a box over the words, gone when the page moves.
+    await search("brown cow");
+    assert.equal(await line("bbbbbbb2").innerHTML(), "a <mark>brown cow</mark>");
+    await page.item("bbbbbbb2").click();
+    await page.waitForFunction(() => __jot.session.openId === "bbbbbbb2");
+    await page.waitForTimeout(300);
+    const box = page.locator(".jot-nb-match.is-here");
+    const seen = await box.boundingBox();
+    assert.ok(seen && seen.x > 300 && seen.x < 900 && seen.y > 100 && seen.y < 600, JSON.stringify(seen));
+    const camera = () => page.evaluate(() => __jot.session.canvas.state.camera.y);
+    const first = await camera();
+    await page.item("bbbbbbb2").click(); await page.waitForTimeout(200);
+    assert.ok(await camera() < first - 1000, "on to the next");
+    await page.mouse.move(600, 500);
+    await page.mouse.wheel(0, 200); await page.waitForTimeout(200);
+    assert.equal(await page.locator(".jot-nb-match").count(), 0);
+    assert.deepEqual((await page.kept()).items, before.items, "looking changes nothing");
+    return page;
+  },
+
+  async "iCloud off, a refresh that asks, and on again"() {
+    const page = await open();
+    await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem("jot.library"));
+      localStorage.setItem("jot.cloud", JSON.stringify(db));
+      localStorage.setItem("jot.library", JSON.stringify({ items: {}, images: {}, stores: { settings: {}, styles: {} }, sent: [] }));
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.__jot?.state.runtime.ready);
+    const cloud = () => page.evaluate(() => JSON.parse(localStorage.getItem("jot.cloud")).items);
+    const says = page.locator("#cloud-says");
+    const wait = (words) => page.waitForFunction((w) => document.querySelector("#cloud-says")?.textContent.includes(w), words);
+    await page.item("aaaaaaa2").click();
+    await page.waitForFunction(() => __jot.session.openId === "aaaaaaa2");
+    await page.keyboard.press("Control+,");
+    await wait("All 5 items are in iCloud");
+    // Off: a copy to go on with, and nothing taken from iCloud.
+    const before = await cloud();
+    await page.locator("#cloud-on").click();
+    await wait("Off.");
+    assert.deepEqual([(await page.db()).items, await cloud()], [before, before]);
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => {
+      const { view } = __jot.editor;
+      view.dispatch({ changes: { from: view.state.doc.length, insert: "\n\nHere." }, userEvent: "input" });
+    });
+    await page.kept();
+    assert.deepEqual(await cloud(), before, "written on this device alone");
+
+    // Meanwhile, elsewhere.
+    await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem("jot.cloud"));
+      db.items.aaaaaaa2.content += "\n\nThere.";
+      db.items.aaaaaaa3.place = "archive";
+      db.items.ccccccc1 = { id: "ccccccc1", kind: "doc", place: "inbox", title: "", content: "From the phone", modified: Date.now() };
+      localStorage.setItem("jot.cloud", JSON.stringify(db));
+      const own = JSON.parse(localStorage.getItem("jot.library"));
+      own.items.ccccccc2 = { id: "ccccccc2", kind: "doc", place: "inbox", title: "", content: "Only here", modified: Date.now() - 1000 };
+      localStorage.setItem("jot.library", JSON.stringify(own));
+    });
+    await page.keyboard.press("Control+,");
+    const refresh = page.locator("[data-cloud-refresh]");
+    const offer = page.getByRole("dialog", { name: "Refresh from iCloud" });
+    const rows = () => offer.locator("li").evaluateAll((all) => all.map((li) => [li.firstChild.textContent, li.lastChild.textContent.split(" · ")[0]]));
+    const mine = await page.db();
+    await refresh.click();
+    await offer.waitFor();
+    assert.deepEqual((await rows()).sort(), [["A heading", "Replaces yours"], ["From the phone", "New here"], ["Only here", "Doc"], ["Shopping", "Moves to the Archive"]]);
+    await offer.getByRole("button", { name: "Cancel" }).click();
+    assert.deepEqual(await page.db(), mine, "nothing until it is said");
+    await refresh.click();
+    await offer.getByRole("button", { name: "Refresh", exact: true }).click();
+    await offer.waitFor({ state: "detached" });
+    const { items } = await page.db();
+    for (const [id, item] of Object.entries(await cloud())) assert.deepEqual(items[id], item);
+    const trashed = Object.values(items).filter((i) => i.place === "trash").map((i) => i.content).sort();
+    assert.deepEqual(trashed, ["# A heading\n\nFirst line.\n\nLast line.\n\nHere.", "Only here", "Thrown away"]);
+    assert.ok((await page.text()).endsWith("There."), "the open one as well");
+    await refresh.click();
+    await offer.getByText("the same as here").waitFor();
+    assert.equal(await offer.getByRole("button", { name: "Refresh", exact: true }).count(), 0);
+    await offer.getByRole("button", { name: "Close" }).click();
+
+    // It stays off until it is turned on.
+    await page.reload();
+    await page.waitForFunction(() => window.__jot?.state.runtime.ready);
+    await page.keyboard.press("Control+,");
+    assert.match(await says.textContent(), /^Off\./);
+    await page.locator("#cloud-on").click();
+    await wait("in iCloud.");
+    assert.equal((await cloud()).ccccccc2.content, "Only here");
+    assert.deepEqual((await page.db()).items, {});
     return page;
   },
 
@@ -567,23 +616,4 @@ const tests = {
   },
 };
 
-let failed = 0;
-const chosen = Object.entries(tests).filter(([name]) => !only || name.includes(only));
-async function run([name, test]) {
-  try {
-    const page = await test();
-    assert.deepEqual(page.errors, []);
-    await page.context().close();
-    console.log(`  ok  ${name}`);
-  } catch (e) {
-    failed++;
-    console.log(`FAIL  ${name}\n${e.stack.split("\n").slice(0, 14).join("\n")}\n`);
-  }
-}
-// A few at a time: each has a page of its own.
-const queue = [...chosen];
-await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await run(queue.shift()); }));
-await browser.close();
-await server.close();
-console.log(failed ? `${failed} of ${chosen.length} failed` : `${chosen.length} passed`);
-process.exit(failed ? 1 : 0);
+await runAll(tests);

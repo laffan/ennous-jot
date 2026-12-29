@@ -114,19 +114,6 @@ fn one_item_in_two_folders_is_one_item() {
 }
 
 #[test]
-fn what_was_written_without_icloud_moves_into_it() {
-    let (d, mut local) = fresh();
-    doc(&mut local, "one");
-    fs::create_dir_all(local.images_dir()).unwrap();
-    fs::write(local.images_dir().join("cow-1.png"), "x").unwrap();
-    let mut cloud = Library::open(d.path().join("cloud"), d.path());
-    doc(&mut cloud, "two");
-    assert_eq!(cloud.take_in(local.root()), 2);
-    assert_eq!((cloud.list().len(), local.list().len()), (2, 0));
-    assert!(cloud.images_dir().join("cow-1.png").exists());
-}
-
-#[test]
 fn a_losing_version_becomes_an_item_once() {
     let (d, mut lib) = fresh();
     let c = doc(&mut lib, "mine");
@@ -141,16 +128,22 @@ fn a_losing_version_becomes_an_item_once() {
 }
 
 #[test]
-fn search_reads_past_the_title() {
+fn search_reads_past_the_title_and_says_where() {
     let (_d, mut lib) = fresh();
-    let a = doc(&mut lib, "Shopping\n\nmilk, EGGS and bread");
+    let a = doc(&mut lib, "Shopping\n\nmilk, EGGS and bread").item.id;
     doc(&mut lib, "Something else");
-    let n = lib.create(Kind::Notebook, Place::Archive, "Map", r#"{"shapes":[{"type":"text","text":"eggs here"}]}"#).unwrap();
-    let mut found = lib.search("eggs");
-    found.sort();
-    let mut want = vec![a.item.id.clone(), n.item.id];
+    let n = lib.create(Kind::Notebook, Place::Archive, "Map", r##"{"shapes":[{"type":"text","text":"# Farm\neggs here"}]}"##).unwrap().item.id;
+    let found = |q: &str| {
+        let mut all: Vec<_> = lib.search(q).into_iter().map(|f| (f.id, f.line)).collect();
+        all.sort();
+        all
+    };
+    let one = |id: &str, line: &str| (id.to_string(), line.to_string());
+    let mut want = vec![one(&a, "milk, EGGS and bread"), one(&n, "eggs here")];
     want.sort();
-    assert_eq!(found, want);
-    assert_eq!(lib.search("bread milk"), [a.item.id]);
-    assert!(lib.search("  ").is_empty());
+    assert_eq!(found("eggs"), want);
+    assert_eq!(found("bread milk"), [one(&a, "milk, EGGS and bread")]);
+    assert_eq!(found("shopping"), [one(&a, "")]);
+    assert_eq!(found("map"), [one(&n, "")]);
+    assert!(found("  ").is_empty());
 }

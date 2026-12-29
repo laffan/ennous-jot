@@ -17,7 +17,7 @@ import { campfireAvailable, isCampfireOn, LIMITS, readCampfireOptions, saveCampf
 
 const TABS = [["general", "General"], ["editor", "Editor"], ["styles", "Styles"], ["shortcuts", "Shortcuts"]];
 
-export function installSettings(state, shell, palette) {
+export function installSettings(state, shell, palette, cloud) {
   let dialog = null;
   let tab = "general";
   let endPage = null;
@@ -53,6 +53,7 @@ export function installSettings(state, shell, palette) {
     if (tab === "styles") endPage = mountStyles(page, state, palette);
     else if (tab === "shortcuts") endPage = mountShortcuts(page);
     else mountRows(page, tab === "general" ? general() : editing());
+    if (tab === "general") cloud.mount(page);
     if (tab === "editor") mountCampfire(page);
   }
 
@@ -69,14 +70,8 @@ export function installSettings(state, shell, palette) {
   const shown = (v, unit) => (unit === "%" ? `${Math.round(v * 100)}%` : unit ? `${v}${unit}` : Number(v).toFixed(2).replace(/0$/, ""));
 
   function general() {
-    const { cloud = "unsupported" } = state.runtime;
-    const sync = {
-      ready: "On. Everything here is on all your devices.",
-      off: "Off. Sign in to iCloud, and turn on iCloud Drive for Jot, to have what is here on all your devices. Until then it is kept on this one, and moves over when you do.",
-      unsupported: "Not available in this build. What is here stays on this device.",
-    }[cloud];
     return [
-      group("iCloud", `<p class="ui-help">${sync}</p>`),
+      group("iCloud", cloud.html()),
       group("When Jot opens",
         choose("onOpen", "Start with", [["new", "New doc"], ["last", "Last item"], ["inbox", "Inbox"]]),
         pick("newAfterMinutes", "Also after being away", [[0, "Every time"], [1, "1 minute"], [5, "5 minutes"], [30, "30 minutes"], [-1, "Never"]], "A doc nothing is written in is never kept.")),

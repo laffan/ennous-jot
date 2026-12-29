@@ -27,6 +27,11 @@ const native = {
   updateStore: (name, patch) => invoke("store_update", { name, patch }),
   desks: () => invoke("desks_list"),
   send: (id, desk) => invoke("item_send", { id, desk }),
+  // iCloud, and a library on this device alone (src-tauri/src/session.rs).
+  useCloud: (on) => invoke("cloud_use", { on }),
+  cloudStanding: () => invoke("cloud_standing"),
+  cloudPreview: () => invoke("cloud_preview"),
+  cloudRefresh: () => invoke("cloud_refresh"),
   async onChange(fn) {
     const { listen } = await import("@tauri-apps/api/event");
     await listen("library-changed", fn);

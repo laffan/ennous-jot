@@ -204,7 +204,11 @@ export function createSession(state, editor, library) {
     },
 
     async openItem(id, { focus = false } = {}) {
-      if (id === open.id) { state.emit("item-opened", state.item); return; }
+      if (id === open.id) {
+        if (focus && open.kind === "doc" && !open.locked) editor.focus();
+        state.emit("item-opened", state.item);
+        return;
+      }
       const mine = ++ticket;
       const slow = setTimeout(() => toast("Getting it from iCloud…"), 600);
       try {
@@ -300,6 +304,19 @@ export function createSession(state, editor, library) {
       await queue(() => lib.send(id, desk));
     },
     search: (query) => queue(() => lib.search(query)),
+    /** Light what a search found in the open item, and `go` to one of them
+     *  ("first" or "next"). */
+    light(query, go = "") {
+      if (open.kind === "notebook") notebook.light(query, go);
+      else editor.light(query, go);
+    },
+    /** Do something to the library as a whole, with everything written
+     *  first, and look at it again after. */
+    async overhaul(job) {
+      await save();
+      try { return await queue(() => job(lib)); }
+      finally { await session.refresh(); }
+    },
     /** Every write asked for so far has been made. */
     settled: () => last,
   };

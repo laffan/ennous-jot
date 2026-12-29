@@ -77,6 +77,22 @@ pub fn start_download(file: &Path) {
     apple::start_download(file)
 }
 
+/// Has iCloud got this file as it is here? None when it won't say: a file
+/// that isn't iCloud's, or an app that isn't the folder's own.
+pub fn is_uploaded(file: &Path) -> Option<bool> {
+    apple::is_uploaded(file)
+}
+
+/// Why it hasn't, in the system's words.
+pub fn upload_error(file: &Path) -> Option<String> {
+    apple::upload_error(file)
+}
+
+/// Is the content here the newest iCloud has told this device of?
+pub fn is_current(file: &Path) -> bool {
+    apple::is_current(file)
+}
+
 /// Hand each losing version of `file` to `keep`, resolved if `keep` says so.
 pub fn settle_conflicts(file: &Path, keep: impl Fn(&Path) -> bool) {
     apple::settle_conflicts(file, keep)
@@ -177,19 +193,65 @@ mod apple {
     #[link(name = "Foundation", kind = "framework")]
     extern "C" {
         static NSURLUbiquitousItemHasUnresolvedConflictsKey: *mut AnyObject;
+        static NSURLUbiquitousItemIsUploadedKey: *mut AnyObject;
+        static NSURLUbiquitousItemUploadingErrorKey: *mut AnyObject;
+        static NSURLUbiquitousItemDownloadingStatusKey: *mut AnyObject;
+        static NSURLUbiquitousItemDownloadingStatusCurrent: *mut AnyObject;
+    }
+
+    /// One of the things iCloud knows of a file, or null.
+    unsafe fn about(url: *mut AnyObject, key: *mut AnyObject) -> *mut AnyObject {
+        let mut value: *mut AnyObject = null_mut();
+        let known: bool = msg_send![url,
+            getResourceValue: &mut value,
+            forKey: key,
+            error: null_mut::<*mut AnyObject>()
+        ];
+        if known { value } else { null_mut() }
+    }
+
+    pub fn is_uploaded(file: &Path) -> Option<bool> {
+        asking(|| unsafe {
+            let value = about(file_url(file)?, NSURLUbiquitousItemIsUploadedKey);
+            if value.is_null() {
+                return None;
+            }
+            let yes: bool = msg_send![value, boolValue];
+            Some(yes)
+        })
+    }
+
+    pub fn upload_error(file: &Path) -> Option<String> {
+        asking(|| unsafe {
+            let error = about(file_url(file)?, NSURLUbiquitousItemUploadingErrorKey);
+            if error.is_null() {
+                return None;
+            }
+            let words: *mut AnyObject = msg_send![error, localizedDescription];
+            nsstring_to_string(words)
+        })
+    }
+
+    pub fn is_current(file: &Path) -> bool {
+        // "No" is what an exception reads as, so that is the one asked for.
+        let old = asking(|| unsafe {
+            let Some(url) = file_url(file) else { return false };
+            let status = about(url, NSURLUbiquitousItemDownloadingStatusKey);
+            if status.is_null() {
+                return false;
+            }
+            let current: bool = msg_send![status, isEqual: NSURLUbiquitousItemDownloadingStatusCurrent];
+            !current
+        });
+        !old
     }
 
     pub fn settle_conflicts(file: &Path, keep: impl Fn(&Path) -> bool) {
         asking(|| unsafe {
             let Some(url) = file_url(file) else { return };
             // The cheap question first: nearly always no.
-            let mut any: *mut AnyObject = null_mut();
-            let known: bool = msg_send![url,
-                getResourceValue: &mut any,
-                forKey: NSURLUbiquitousItemHasUnresolvedConflictsKey,
-                error: null_mut::<*mut AnyObject>()
-            ];
-            let conflicted: bool = known && !any.is_null() && msg_send![any, boolValue];
+            let any = about(url, NSURLUbiquitousItemHasUnresolvedConflictsKey);
+            let conflicted: bool = !any.is_null() && msg_send![any, boolValue];
             if !conflicted {
                 return;
             }
@@ -256,6 +318,15 @@ mod apple {
     }
     pub fn is_dataless(_meta: &std::fs::Metadata) -> bool {
         false
+    }
+    pub fn is_uploaded(_file: &Path) -> Option<bool> {
+        None
+    }
+    pub fn upload_error(_file: &Path) -> Option<String> {
+        None
+    }
+    pub fn is_current(_file: &Path) -> bool {
+        true
     }
     pub fn start_download(_file: &Path) {}
     pub fn settle_conflicts(_file: &Path, _keep: impl Fn(&Path) -> bool) {}

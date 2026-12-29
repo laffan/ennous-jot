@@ -7,6 +7,7 @@
 import "./font-imports.js";
 import { createState } from "./app/app-state.js";
 import { createActions } from "./app/actions.js";
+import { createCloud } from "./app/cloud.js";
 import { createKeyboardBar } from "./app/keyboard-bar.js";
 import { getLibrary, IN_APP } from "./app/library.js";
 import { onLink, onNative, raiseKeyboard, setNativeAppearance, setSummonShortcut } from "./app/native.js";
@@ -61,7 +62,8 @@ const shell = createShell(state);
 const actions = createActions(state, session);
 const sidebar = createSidebar(state, session, actions, shell);
 const palette = createPalette(state, session, actions, shell);
-installSettings(state, shell, palette);
+const cloud = createCloud(state, session, { before: flushSettings, note: (text) => sidebar.note(text) });
+installSettings(state, shell, palette, cloud);
 createKeyboardBar(state);
 initZenFocus(state);
 installFileDrop(state);
@@ -171,12 +173,12 @@ async function openLibrary() {
   try {
     library = await getLibrary();
     const opened = await library.open();
-    Object.assign(state.runtime, { ready: true, cloud: opened.icloud });
+    Object.assign(state.runtime, { ready: true, cloud: opened.icloud, cloudOn: opened.on });
     state.items = opened.items;
     session.connect(library);
     state.receiveSettings(opened.settings, opened.styles);
     state.emit("items-changed");
-    sidebar.note(opened.icloud === "off" ? "iCloud is off" : "");
+    cloud.say();
     if (state.settings.onOpen !== "new" && !state.ratchetMode) start({ launch: true });
     await library.onChange(() => void refresh());
   } catch (e) {

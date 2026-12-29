@@ -4,7 +4,8 @@
 
 use crate::session::{Session, Status};
 use jot_core::desks::{self, Desk, Parcel};
-use jot_core::library::{Content, Item, Library, Place, Saved};
+use jot_core::library::{Content, Found, Item, Library, Place, Saved};
+use jot_core::mirror::{Moved, Preview, Standing};
 use jot_core::names::Kind;
 use jot_core::{handoff, icloud, images, now_ms, store};
 use serde_json::{Map, Value};
@@ -35,24 +36,28 @@ pub struct Opened {
     styles: Map<String, Value>,
 }
 
-/// Open the library and say what is in it. Asked again whenever the app
-/// comes to the front: iCloud may have been turned on or off.
+fn everything(s: &Session, status: Status) -> Res<Opened> {
+    s.with(|l| {
+        l.surface_conflicts();
+        let dir = l.meta_dir();
+        Ok(Opened { status, items: l.list(), settings: store::load(&dir, "settings"), styles: store::load(&dir, "styles") })
+    })
+}
+
+/// Hear of changes in the folder the library is in now.
+fn listen(app: &AppHandle, root: &str) {
+    #[cfg(desktop)]
+    crate::desktop::watch(app, std::path::Path::new(root));
+    #[cfg(mobile)]
+    let _ = tauri_plugin_jot::watch(app, root);
+}
+
+/// Open the library and say what is in it.
 #[tauri::command]
 pub async fn library_open(app: AppHandle) -> Res<Opened> {
     let handle = app.clone();
-    let opened = off_main(app, |s| {
-        let status = s.open();
-        s.with(|l| {
-            l.surface_conflicts();
-            let dir = l.meta_dir();
-            Ok(Opened { status, items: l.list(), settings: store::load(&dir, "settings"), styles: store::load(&dir, "styles") })
-        })
-    })
-    .await?;
-    #[cfg(desktop)]
-    crate::desktop::watch(&handle, std::path::Path::new(&opened.status.root));
-    #[cfg(mobile)]
-    let _ = tauri_plugin_jot::watch(&handle, &opened.status.root);
+    let opened = off_main(app, |s| everything(s, s.open())).await?;
+    listen(&handle, &opened.status.root);
     // Ennous lists its desks only once there is a mailbox to list them in,
     // so it is made now and not when the first item is being sent.
     tauri::async_runtime::spawn(off_main(handle, |s| {
@@ -60,6 +65,30 @@ pub async fn library_open(app: AppHandle) -> Res<Opened> {
         Ok(())
     }));
     Ok(opened)
+}
+
+/// Keep the library in iCloud, or on this device alone.
+#[tauri::command]
+pub async fn cloud_use(app: AppHandle, on: bool) -> Res<Moved> {
+    let handle = app.clone();
+    let (status, moved) = off_main(app, move |s| s.use_cloud(on)).await?;
+    listen(&handle, &status.root);
+    Ok(moved)
+}
+
+#[tauri::command]
+pub async fn cloud_standing(app: AppHandle) -> Res<Standing> {
+    off_main(app, |s| s.standing()).await
+}
+
+#[tauri::command]
+pub async fn cloud_preview(app: AppHandle) -> Res<Preview> {
+    off_main(app, |s| s.preview()).await
+}
+
+#[tauri::command]
+pub async fn cloud_refresh(app: AppHandle) -> Res<Moved> {
+    off_main(app, |s| s.refresh()).await
 }
 
 #[tauri::command]
@@ -72,7 +101,7 @@ pub async fn library_list(app: AppHandle) -> Res<Vec<Item>> {
 }
 
 #[tauri::command]
-pub async fn library_search(app: AppHandle, query: String) -> Res<Vec<String>> {
+pub async fn library_search(app: AppHandle, query: String) -> Res<Vec<Found>> {
     library(app, move |l| Ok(l.search(&query))).await
 }
 

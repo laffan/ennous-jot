@@ -42,6 +42,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::library_open,
+            commands::cloud_use,
+            commands::cloud_standing,
+            commands::cloud_preview,
+            commands::cloud_refresh,
             commands::library_list,
             commands::library_search,
             commands::item_read,
