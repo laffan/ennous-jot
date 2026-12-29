@@ -1,0 +1,110 @@
+# Ennous Jot
+
+A place to write something down before you know where it belongs. A list on the left, a page on the right. It opens on an empty doc, keeps what you type, and keeps nothing if you type nothing. For iPhone, iPad and Mac, in step over iCloud.
+
+Items are Ennous's own: docs are Markdown, notebooks are `.ennousnote`, styles are Ennous styles. When you know where one belongs, **Send to Ennous** puts it in a desk.
+
+## What is in it
+
+- **The list:** Inbox, with pinned items on top; Archive; Trash. On a touch screen, swipe a row to archive or pin it, and hold it for the rest. Search looks in the text as well.
+- **Docs:** Ennous's editor with its shortcuts, focus mode, Zen Focus, typewriter scrolling, Ratchet and private mode.
+- **Notebooks:** Ennous's canvas and toolbar with one brush and one highlighter, and without split, grab and bookmarks.
+- **Styles:** choose, import, duplicate; edit text, headings and caret. Whatever else a style has (background, effects) is drawn, and is edited in Ennous.
+- **The palette** (⌘P, or the middle button on a phone) has every command, and finds items.
+
+| | |
+|---|---|
+| New doc, new notebook | ⌘N, ⌃N |
+| Palette | ⌘P |
+| Show or hide the list | ⌘\ |
+| Search everything | ⇧⌘F |
+| Archive | ⌘E |
+| Send to Ennous | ⇧⌘E |
+| Bring Jot to the front from any app (Mac) | ⌃⇧J |
+
+All of them can be changed in Settings → Shortcuts.
+
+From Shortcuts or another app: `ennousjot://new?text=Some%20text` makes a doc, `ennousjot://notebook` a notebook.
+
+## Running it
+
+You need Node 22+, Rust, and for the iPhone and iPad a Mac with Xcode, XcodeGen and CocoaPods (what Ennous needs).
+
+```bash
+npm install
+npm run tauri dev      # on a Mac
+```
+
+`npm run dev` alone runs the page in a browser at `localhost:5183`, with a library in the browser's storage and pretend desks to send to. It is enough to try everything but iCloud, and in Safari on a phone it shows the phone layout.
+
+### Once, for iCloud
+
+At [developer.apple.com/account](https://developer.apple.com/account), Certificates, Identifiers & Profiles, or by letting Xcode do it in the steps below:
+
+1. Register the iCloud container `iCloud.io.natelaffan.ennousjot`. A container can't be renamed or deleted afterwards.
+2. Register the App ID `io.natelaffan.ennousjot` with **iCloud** (Include CloudKit support), and select **two** containers: that one, and Ennous's `iCloud.io.natelaffan.ennouswriter`.
+
+Ennous has to be a build with iCloud as well (`npm run ios:add-icloud` there), from the branch that has `src-tauri/src/handoff.rs`.
+
+### iPhone and iPad
+
+```bash
+export APPLE_DEVELOPMENT_TEAM=ABCDE12345   # your team's id
+npm run ios:init       # makes src-tauri/gen/apple, with iCloud, the icon and the privacy manifest
+npm run ios:open       # once: under Signing & Capabilities, check the team and that both containers are ticked
+npm run deploy:ios     # build and install; -- --device "Name", or -- --device all
+```
+
+`npm run tauri ios dev` runs it with live reload. `npm run ios:init -- --no-icloud` makes a project a free Apple ID can sign; items then stay on the device.
+
+### Mac
+
+```bash
+JOT_SIGN_IDENTITY="Apple Development: …" \
+JOT_PROVISION_PROFILE=~/Downloads/Jot_Mac.provisionprofile \
+npm run build:macos
+```
+
+The profile is a macOS App Development one for the App ID above, with this Mac in it. Without the two variables you get a build that isn't signed for iCloud. That build, and `tauri dev`, still use Jot's iCloud folder if a signed build has made it, on this Mac or on a phone; macOS may ask whether to allow it. If there is no such folder the library is in `~/Library/Application Support/io.natelaffan.ennousjot/Library`, and moves into iCloud the first time there is one.
+
+## How it works
+
+**The library is folders of files.** There is no index.
+
+```text
+iCloud Drive/Ennous Jot/
+  Inbox/    Shopping list ~k3f9a2bc.md
+  Pinned/   Archive/   Trash/
+  Images/   cow-1f2e3d4c.png
+  .jot/     settings.json  styles.json
+```
+
+The folder is the item's state and the eight characters after `~` are its identity, so iCloud can deliver files in any order and nothing has to agree with anything else. Archiving is a move. A file takes its doc's first line as its name when you leave the doc.
+
+**Saving names what it started from.** If the file has changed underneath, nothing is overwritten: the two edits are merged where they don't touch, and where they do the other version is kept as an item of its own and Jot says so. iCloud's own conflict versions come in the same way.
+
+**Settings sync key by key**, each with the time it was changed. What belongs to a device (text size, column width, whether the list is open) stays on it.
+
+**Most of it is Ennous's code, unedited.** `carry.json` names the files that are copied from Ennous, byte for byte and at the same paths. `npm run carry` copies them again from `../ennous`, `npm run carry:check` says if one was edited here. Change those in Ennous. Everything else under `src/` is Jot's, `src/app/` most of all.
+
+| | |
+|---|---|
+| `src/app/` | The app: list, session, palette, settings, phone |
+| `src/notebook/notes-canvas.ts`, `ui/toolbar.ts` | The notebook around Ennous's canvas |
+| `src-tauri/core/` | The library, iCloud, desks and the mailbox, in plain Rust with tests |
+| `src-tauri/src/` | The commands, the window, the summon shortcut |
+| `src-tauri/tauri-plugin-jot/` | Swift for iOS: the keyboard, haptics, Pencil double tap, news from iCloud |
+| [HANDOFF.md](HANDOFF.md) | How an item gets to a desk |
+
+The interface follows Ennous's style guide (`style-guide/README.md` there).
+
+## Checks
+
+```bash
+npm test               # carried files, units, and the app in Chromium
+npm run test:rust      # the library, on any system
+```
+
+The browser tests need Playwright: `npm i --no-save playwright && npx playwright install chromium`, or `JOT_PLAYWRIGHT_MODULE`.
+
+**Not verified here.** This was written without a Mac. The Rust type-checks for macOS and iOS and is tested on Linux; the page is tested in Chromium at Mac, iPad and iPhone sizes. The Swift plugin has not been compiled, nothing has been signed, and two devices have not shared a library over iCloud. Those are the first things to try.

@@ -216,7 +216,7 @@ export function createPalette(state, session, actions, shell) {
     if (!desks.length) {
       return [
         { label: "No desks found", disabled: true },
-        { label: "Open Ennous once on this device, signed in to iCloud", disabled: true, hint: "" },
+        { label: "Open Ennous on this device, then try again", disabled: true },
       ];
     }
     const { lastDesk } = state.settings;

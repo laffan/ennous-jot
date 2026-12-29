@@ -24,12 +24,20 @@ use std::path::{Path, PathBuf};
 
 pub const VERSION: u32 = 1;
 
+/// Ennous writes its list again every day it is used. A device that hasn't
+/// for this long was probably wiped or replaced, and anything sent to it
+/// would never arrive.
+const FORGOTTEN_MS: u64 = 60 * 24 * 60 * 60 * 1000;
+
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceDesks {
     pub version: u32,
     pub device_id: String,
     pub device_name: String,
+    /// When it was last written, in ms.
+    #[serde(default)]
+    pub seen: u64,
     pub desks: Vec<DeskName>,
 }
 
@@ -63,10 +71,22 @@ pub struct Request {
 /// Where the mailbox can be: in Ennous's container, and on a Mac without
 /// iCloud in Ennous's own data folder, which an app that isn't sandboxed
 /// can reach.
+///
+/// Made here if there is none. Ennous lists its desks only where Jot has
+/// made a mailbox, so that nothing is written for people without Jot.
 pub fn mailboxes(container: Option<&Path>, ennous_data: Option<&Path>) -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = container.map(|c| c.join("Handoff")).into_iter().collect();
-    out.extend(ennous_data.map(|d| d.join("handoff")).filter(|d| d.is_dir()));
-    out
+    let places = container.map(|c| c.join("Handoff")).into_iter();
+    let places = places.chain(ennous_data.filter(|d| d.is_dir()).map(|d| d.join("handoff")));
+    places.filter(|m| make(m).is_ok()).collect()
+}
+
+fn make(mailbox: &Path) -> std::io::Result<()> {
+    if mailbox.join("outbox").is_dir() {
+        return Ok(());
+    }
+    fs::create_dir_all(mailbox.join("outbox"))?;
+    // iCloud can take its time over an empty folder, but not over a file.
+    crate::atomic::write_atomic(&mailbox.join("jot.json"), format!("{{\"version\":{VERSION}}}").as_bytes())
 }
 
 /// The desks devices have listed here.
@@ -82,7 +102,7 @@ pub fn desks(mailbox: &Path, this_device: Option<&str>) -> Vec<Desk> {
         let Some(list) = fs::read(file.path()).ok().and_then(|b| serde_json::from_slice::<DeviceDesks>(&b).ok()) else {
             continue;
         };
-        if list.version != VERSION {
+        if list.version != VERSION || (list.seen > 0 && list.seen + FORGOTTEN_MS < now_ms()) {
             continue;
         }
         for desk in list.desks {
@@ -145,10 +165,15 @@ mod tests {
     fn a_letter_names_everything_in_it() {
         let d = tempfile::tempdir().unwrap();
         let mailbox = d.path().join("Handoff");
+        let nowhere = d.path().join("nothing here");
+        assert_eq!(mailboxes(Some(d.path()), Some(&nowhere)), [mailbox.clone()]);
+        assert!(mailbox.join("jot.json").exists() && !nowhere.exists());
         fs::create_dir_all(mailbox.join("desks")).unwrap();
         let list = r#"{"version":1,"deviceId":"ipad1","deviceName":"iPad","desks":[{"id":"d1","name":"Home"}]}"#;
         fs::write(mailbox.join("desks/ipad1.json"), list).unwrap();
         fs::write(mailbox.join("desks/other.json"), r#"{"version":9}"#).unwrap();
+        let wiped = list.replace("ipad1", "ipad0").replace(r#""desks""#, r#""seen":1000,"desks""#);
+        fs::write(mailbox.join("desks/ipad0.json"), wiped).unwrap();
         let desks = desks(&mailbox, Some("ipad1"));
         assert_eq!(desks.len(), 1);
         assert!(desks[0].this_device);

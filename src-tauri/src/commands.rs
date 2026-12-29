@@ -53,6 +53,12 @@ pub async fn library_open(app: AppHandle) -> Res<Opened> {
     crate::desktop::watch(&handle, std::path::Path::new(&opened.status.root));
     #[cfg(mobile)]
     let _ = tauri_plugin_jot::watch(&handle, &opened.status.root);
+    // Ennous lists its desks only once there is a mailbox to list them in,
+    // so it is made now and not when the first item is being sent.
+    tauri::async_runtime::spawn(off_main(handle, |s| {
+        s.mailboxes(icloud::container(icloud::ENNOUS).as_deref());
+        Ok(())
+    }));
     Ok(opened)
 }
 

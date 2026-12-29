@@ -161,21 +161,24 @@ function follow(link) {
 
 // ---- The library ----
 if (state.settings.onOpen === "new" || state.ratchetMode) start({ launch: true });
-try {
-  library = await getLibrary();
-  const opened = await library.open();
-  Object.assign(state.runtime, { ready: true, cloud: opened.icloud });
-  state.items = opened.items;
-  session.connect(library);
-  state.receiveSettings(opened.settings, opened.styles);
-  state.emit("items-changed");
-  sidebar.note(opened.icloud === "off" ? "iCloud is off" : "");
-  if (state.settings.onOpen !== "new" && !state.ratchetMode) start({ launch: true });
-  await library.onChange(() => void refresh());
-} catch (e) {
-  console.error("[library]", e);
-  toast(`The library couldn't be opened. ${e?.message || e}`, "error");
+async function openLibrary() {
+  try {
+    library = await getLibrary();
+    const opened = await library.open();
+    Object.assign(state.runtime, { ready: true, cloud: opened.icloud });
+    state.items = opened.items;
+    session.connect(library);
+    state.receiveSettings(opened.settings, opened.styles);
+    state.emit("items-changed");
+    sidebar.note(opened.icloud === "off" ? "iCloud is off" : "");
+    if (state.settings.onOpen !== "new" && !state.ratchetMode) start({ launch: true });
+    await library.onChange(() => void refresh());
+  } catch (e) {
+    console.error("[library]", e);
+    toast(`The library couldn't be opened. ${e?.message || e}`, "error");
+  }
 }
+void openLibrary();
 void setSummonShortcut(state.settings.shortcutOpenEditor);
 let summon = state.settings.shortcutOpenEditor;
 state.on("settings-changed", () => {
