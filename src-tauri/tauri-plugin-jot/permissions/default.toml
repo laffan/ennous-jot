@@ -1,0 +1,10 @@
+"$schema" = "schemas/schema.json"
+
+[[permission]]
+identifier = "allow-listen"
+description = "Listen for the Pencil's double tap and for iCloud bringing files."
+commands.allow = ["registerListener", "removeListener"]
+
+[default]
+description = "Everything the page needs of the plugin."
+permissions = ["allow-listen", "allow-raise-keyboard", "allow-haptic"]

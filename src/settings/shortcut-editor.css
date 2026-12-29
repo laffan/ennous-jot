@@ -1,0 +1,40 @@
+/* Settings → Shortcuts. */
+
+/* Stays put while the list scrolls under it. */
+.shortcut-search {
+  position: sticky;
+  top: -20px; /* the pane's own top padding */
+  z-index: 1;
+  margin: 0 0 16px;
+  padding: 8px 0;
+  background: var(--bg);
+}
+
+/* A shortcut is a button: press it, then the keys. */
+.shortcut-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 56px;
+  min-height: var(--ui-control);
+  padding: 0 3px;
+  margin-right: -3px; /* the keycaps, not the button, meet the rows' edge */
+  justify-content: flex-end;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: none;
+}
+.shortcut-record:hover { background: var(--ui-hover); }
+.shortcut-record.is-unset { margin-right: -8px; padding: 0 8px; color: var(--ui-ink-2); }
+.shortcut-record.is-unset:hover { color: var(--ui-ink); }
+.shortcut-record.recording { margin-right: 0; padding: 0 8px; background: var(--ui-selected); color: var(--ui-ink); }
+.shortcut-record kbd {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--ui-field);
+  font: 12px/1.35 system-ui, sans-serif;
+  text-align: center;
+}
+
+.shortcut-search-hit { border-radius: 2px; background: var(--ui-selected); color: inherit; }

@@ -1,0 +1,68 @@
+/* ===== Doc folding =====
+   The fold arrow (createFoldArrowPlugin) appends a `.ennous-fold-arrow`
+   element inside `view.scrollDOM`; its `left` is set to the text
+   column's left edge and a translateX pulls it just into the left
+   margin, mirroring the line-indicator arrow gutter. The unwrap pill
+   (`.ennous-fold-pill`) is the placeholder rendered in place of folded
+   content. */
+
+.ennous-fold-arrow {
+  position: absolute;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  cursor: pointer;
+  color: var(--fg, currentColor);
+  opacity: 0.45;
+  transform: translateX(calc(-100% - 4px));
+  z-index: 5;
+  transition: opacity 0.12s ease;
+}
+.ennous-fold-arrow:hover {
+  opacity: 0.95;
+}
+.ennous-fold-arrow svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.12s ease;
+}
+/* Folded sections keep a persistent unfold arrow (right-pointing) in the
+   gutter so they read as collapsed and can be toggled without the pill. */
+.ennous-fold-arrow-folded {
+  opacity: 0.85;
+}
+.ennous-fold-arrow-folded:hover {
+  opacity: 1;
+}
+.ennous-fold-arrow-folded svg {
+  transform: rotate(-90deg);
+}
+
+.ennous-fold-pill {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 5px;
+  padding: 0 7px;
+  font-size: 0.78em;
+  line-height: 1.5;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  vertical-align: baseline;
+  user-select: none;
+  color: var(--ennous-fold-red, #e5484d);
+  background: color-mix(in srgb, var(--ennous-fold-red, #e5484d) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ennous-fold-red, #e5484d) 36%, transparent);
+  opacity: 0.82;
+  transition: opacity 0.12s ease;
+}
+.ennous-fold-pill:hover {
+  opacity: 1;
+}

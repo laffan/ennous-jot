@@ -1,0 +1,190 @@
+/* ===== Focus Mode =====
+   --focus-mode-opacity is set on :root by main.js from the user's
+   Settings > Editor slider. Both the sentence-mask in the editor and
+   any floating panes read the same value so they fade to the same
+   level. */
+/* The dim level every mark reads: the slider's, scaled by the mode's
+   own entrance / exit fade (`--fm-in`, 0 → 1, stepped on the editor by
+   plugins/focus-mode.js). Declared on the editor, where `--fm-in` is
+   set, so it resolves there and descendants inherit the number. */
+.cm-editor {
+  --fm-dim: calc(1 - (1 - var(--focus-mode-opacity, 0.5)) * var(--fm-in, 1));
+}
+.focus-mode-dim {
+  opacity: var(--fm-dim, var(--focus-mode-opacity, 0.5));
+}
+
+/* Dim floating panes alongside the editor when focus-on-sentence is on.
+   The active pane stays at full strength so the user can still actually
+   read what they're referencing; everything else fades. */
+body.focus-mode-active .floating-pane {
+  opacity: var(--focus-mode-opacity, 0.5);
+}
+/* The mode's 300 ms both ways, as the text's dim (plugins/focus-mode.js).
+   On body, to outrank floating-pane.css's own border-color transition
+   (which comes later and used to leave the way out a cut); it is kept. */
+body .floating-pane { transition: border-color 0.15s ease, opacity 0.3s ease; }
+
+body.focus-mode-active .floating-pane.active {
+  opacity: 1;
+}
+
+/* The dim mark sits at the bottom of the decoration stack (see
+   plugins/focus-mode.js), so it wraps inline widgets too — and links and
+   citation pills also bake `.focus-mode-dim` onto their own DOM. Opacity
+   multiplies, so a dim inside a dim would land at half the level the
+   slider set; the inner one stands down. */
+.focus-mode-dim .focus-mode-dim {
+  opacity: 1;
+}
+
+/* The sentence changes with a fade (plugins/focus-mode.js, FADE_MS):
+   the new one comes up from the dim level, the one the caret left goes
+   down to it. No CSS animation does it — a running opacity animation
+   puts the span on a compositing layer of its own, and WebKit repainted
+   the text as it came off at the end (a blink, worst under Zen's frost).
+   The plugin steps `--fm-p` (0 → 1, eased) on the editor element each
+   frame instead, and both spans read their opacity from it. No
+   transition either, for the same reason: CodeMirror can hand a span
+   from one class to the other. */
+.focus-mode-entering {
+  opacity: calc(var(--fm-dim, 0.5) + (1 - var(--fm-dim, 0.5)) * var(--fm-p, 1));
+  transition: none;
+}
+.focus-mode-dim.focus-mode-leaving {
+  opacity: calc(1 - (1 - var(--fm-dim, 0.5)) * var(--fm-p, 1));
+  transition: none;
+}
+/* A fading span inside another dim or fading span stands down, as a dim
+   inside a dim does above — opacity multiplies, and a surface carrying
+   two focus-mode plugins (Zen did) would otherwise fade the sentence it
+   left to dim × dim and then jump back to dim when the fade ended: the
+   blink. */
+:is(.focus-mode-dim, .focus-mode-entering) :is(.focus-mode-dim, .focus-mode-entering) {
+  opacity: 1;
+}
+
+/* A rendered table is a block widget, and CodeMirror never wraps block
+   widgets in mark spans, so the dim can't reach it. It's also only
+   rendered while the caret is outside it (the caret inside reveals the
+   raw source, which the dim mark does cover), so under focus mode it's
+   never the current sentence: it always dims. */
+.cm-focus-mode .cm-md-table-wrap {
+  opacity: var(--fm-dim, var(--focus-mode-opacity, 0.5));
+}
+
+/* Sidebars behave like the sidebar's toggle chevron: gone while you
+   type, back when the pointer moves. Typing anywhere in an editor sets
+   `body.typing-fade` and any pointer movement clears it
+   (sidebar/sidebar.js), so under focus mode the panels fade right out
+   as you write and, at the first nudge of the mouse, come back to the
+   level the dimmed text sits at — the focus-mode opacity setting — over
+   the chevron's own 1 s ramp. The panels' children fade rather than the
+   panels themselves so their backgrounds stay opaque — the text column
+   and background layers run underneath, and a translucent panel would
+   show them through. */
+body.focus-mode-active #panel-overlay > *,
+body.focus-mode-active #right-panel-overlay > *,
+body.focus-mode-active #comments-panel > * {
+  opacity: var(--focus-mode-opacity, 0.5);
+  transition: opacity 1s ease;
+}
+
+body.focus-mode-active.typing-fade #panel-overlay > *,
+body.focus-mode-active.typing-fade #right-panel-overlay > *,
+body.focus-mode-active.typing-fade #comments-panel > * {
+  opacity: 0;
+}
+
+/* The Inbox's week-old red timestamp is the sidebar's one warning
+   colour; under focus mode it goes grey with everything else rather than
+   being the only saturated thing left at the edge of the screen. */
+body.focus-mode-active .tree-item-inbox-edited.stale {
+  filter: grayscale(1);
+}
+
+/* The chrome that floats over the text column fades with it: the word
+   count pill, and on iOS the touch-mode column (command palette, Cmd,
+   paste, undo). Both mount on <body>, outside every panel above. The
+   pills already rest at 0.85, so they scale from there rather than
+   jumping to a level of their own. Two states stay lit: a held Cmd pill
+   (`.active`), which is showing a modifier in effect, and a word count
+   in its red last-ten-words warning (word-limit.css) — a dimmed warning
+   is not a warning. */
+body.focus-mode-active .word-count-display:not(.limit-warning) {
+  opacity: var(--focus-mode-opacity, 0.5);
+  transition: opacity 0.15s ease;
+}
+
+body.focus-mode-active .cmd-floating-button:not(.active) {
+  opacity: calc(0.85 * var(--focus-mode-opacity, 0.5));
+}
+
+/* The timer's ring (sidebar closed) mounts on <body> too, and scales
+   from its resting level (0.55, brighter on a dark page) the same way;
+   hovered, it reads at full, and an alarm's red last ten minutes stay
+   lit like the word-count warning. */
+body.focus-mode-active .timer-ring:not(:hover):not(.alarm-soon) {
+  opacity: calc(var(--timer-ring-rest, 0.85) * var(--focus-mode-opacity, 0.5));
+}
+
+/* The wall clock floats over the text as well, and follows the ring:
+   lit while hovered, and while its lines are red for an alarm. */
+body.focus-mode-active .wall-clock:not(:hover):not(.alarm-soon) {
+  opacity: var(--focus-mode-opacity, 0.5);
+  transition: opacity 0.15s ease;
+}
+
+/* A Doc's cards sit beside the text and fade with it, colour and all —
+   except the one being typed in, which is the current sentence's place
+   while the keyboard is in it. A card's own editor runs without the
+   sentence mask (card-element.js), so the card is lit or faded as a
+   whole. A card in an inactive pane is already faded with the pane, and
+   opacity multiplies; it stands down there. */
+body.focus-mode-active .ennous-card-doc:not(:focus-within) {
+  opacity: var(--focus-mode-opacity, 0.5);
+  filter: grayscale(1);
+  transition: opacity 0.15s ease;
+}
+
+body.focus-mode-active .floating-pane:not(.active) .ennous-card-doc {
+  opacity: 1;
+}
+
+/* Colour goes monochrome wherever the text is dimmed: `==highlight==`
+   (and its per-flag colours, set inline — hence !important) and the
+   YOUAREHERE tag take a neutral wash of the text colour, and headings
+   drop to the body ink. Scoping these to `.focus-mode-dim` rather than
+   to the editor is what hands the current sentence its colour back —
+   the dim span wraps everything except the sentence being edited, so a
+   highlight or heading re-saturates the moment the caret enters it.
+   currentColor / inherit keep a pane with a locked style in its own
+   ink. */
+.focus-mode-dim .cm-flag-highlight {
+  background-color: color-mix(in srgb, currentColor 14%, transparent) !important;
+}
+
+.focus-mode-dim .cm-youarehere {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.focus-mode-dim .cm-youarehere-note {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.focus-mode-dim .cm-md-heading {
+  color: inherit;
+}
+
+/* A rendered table is never the current sentence (see above), so its
+   cell highlights are always grey under focus mode. */
+.cm-focus-mode .cm-md-table mark {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* The sidebar's YOU ARE HERE badge follows suit. */
+body.focus-mode-active .yah-badge {
+  background: color-mix(in srgb, var(--fg) 18%, transparent);
+  color: var(--fg);
+}

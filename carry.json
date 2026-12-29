@@ -1,0 +1,41 @@
+{
+  "want": [
+    "src/editor/multi-cursor.js", "src/editor/default-keymap.js", "src/editor/plain-copy.js", "src/editor/wrap-on-selection.js",
+    "src/editor/formatting.js", "src/editor/caret-rest.js", "src/editor/caret-follow.js", "src/editor/heading-indent.js",
+    "src/editor/find-decorations.js", "src/editor/quick-find.js", "src/editor/select-instance-highlight.js", "src/editor/comment-plugins.js",
+    "src/editor/image-paste.js", "src/editor/image-preview.js", "src/editor/google-docs/paste-extension.js", "src/editor/phone-text-input.js",
+    "src/editor/system-text-checks.js", "src/editor/markdown-highlight.js", "src/editor/markdown-extensions.js", "src/editor/flag-highlight.js",
+    "src/editor/block-cursor.js", "src/editor/ratchet.js", "src/editor/line-indicator.js", "src/editor/folding.js", "src/editor/fold-arrow.js",
+    "src/editor/sentence-navigator.js", "src/editor/sentence-delete.js", "src/editor/sentence-parenthetical.js", "src/editor/join-lines.js",
+    "src/editor/word-shift.js", "src/editor/move-line.js", "src/editor/text-size.js", "src/editor/textarea-commands.js",
+    "src/editor/focus-bar.js", "src/editor/zen-title-lock.js",
+    "src/editor/plugins/private-mode.js", "src/editor/plugins/footnotes.js", "src/editor/plugins/footnotes-ui.js", "src/editor/plugins/focus-mode.js",
+    "src/editor/plugins/callouts.js", "src/editor/plugins/horizontal-rule.js", "src/editor/plugins/tab-marker.js", "src/editor/plugins/checkbox-list.js",
+    "src/editor/plugins/table-renderer.js", "src/editor/plugins/image-decorator.js", "src/editor/plugins/encourage-typing.js",
+    "src/editor/plugins/typewriter.js", "src/editor/plugins/word-count.js", "src/editor/plugins/word-count.d.ts", "src/editor/plugins/sticky-headers.js",
+    "src/editor/plugins/bottom-runway.js",
+    "src/shortcuts.js", "src/theme-colors.js", "src/themes/index.js", "src/style-application.js", "src/font-imports.js", "src/history-keys.js",
+    "src/background-layers/index.js", "src/post-layers/index.js",
+    "src/sync/merge3.js",
+    "src/ui/controls.js", "src/ui/popover.js", "src/ui/menu.js", "src/ui/icons.js", "src/ui/dialog.js", "src/ui/visible-viewport.js",
+    "src/ui/keep-on-screen.js", "src/ui/color-picker.js", "src/ui/shortcut-text.js",
+    "src/sidebar/style-form.js", "src/sidebar/style-modal-colors.js", "src/sidebar/style-modal-cursor.js",
+    "src/sidebar/style-modal-line-indicator.js", "src/sidebar/style-modal-preview.js", "src/sidebar/style-presets.js", "src/sidebar/style-transfer.js",
+    "src/notebook/notebook-save-gate.js", "src/notebook/notebook-content.ts", "src/notebook/notebook-style-settings.js",
+    "src/notebook/drawing/drawing-layer.ts", "src/notebook/drawing/tool-panel.ts", "src/notebook/drawing/layers-panel.ts",
+    "src/notebook/ui/selection-toolbar.ts", "src/notebook/ui/highlight-color-picker.ts", "src/notebook/ui/brainstorm-input.ts",
+    "src/notebook/ui/reorder-banner.ts", "src/notebook/ui/bg-settings-fixed-button.ts", "src/notebook/ui/text-focus-mode.ts",
+    "src/notebook/input-handler.ts", "src/notebook/renderer.ts", "src/notebook/state.ts", "src/notebook/scroll-guard.ts",
+    "src/styles/ia-writer-fonts.css", "src/styles/base.css", "src/styles/ui.css", "src/styles/editor.css", "src/styles/ratchet.css",
+    "src/styles/private-mode.css", "src/styles/typewriter.css", "src/styles/find-replace.css", "src/styles/footnotes.css", "src/styles/focus-mode.css",
+    "src/styles/zen-focus.css", "src/styles/callouts.css", "src/styles/sticky-headers.css", "src/styles/notebook.css", "src/styles/notebook-tools.css",
+    "src/styles/image-preview.css", "src/styles/folding.css", "src/styles/tooltips.css", "src/styles/select.css", "src/styles/color-picker.css",
+    "src/styles/command-palette.css", "src/styles/styles-panel.css", "src/settings/shortcut-editor.css",
+    "src/assets/style-presets/*"
+  ],
+  "as": {
+    "src-tauri/src/atomic.rs": "src-tauri/core/src/atomic.rs",
+    "src-tauri/src/ennousnote.rs": "src-tauri/core/src/ennousnote.rs",
+    "src-tauri/src/commands/apple_objc.rs": "src-tauri/core/src/apple_objc.rs"
+  }
+}

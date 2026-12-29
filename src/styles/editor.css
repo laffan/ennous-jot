@@ -1,0 +1,898 @@
+/* ===== Drag Region (title bar area) ===== */
+#drag-region {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 30px;
+  z-index: 80;
+  -webkit-app-region: drag;
+}
+
+.fullscreen-mode #drag-region {
+  display: none;
+}
+
+/* ===== Editor ===== */
+#editor-container {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  z-index: 0; /* Creates stacking context so marginalia stays below sidebar/panels */
+}
+
+/* ===== Empty state ("no file selected") ===== */
+/* Colors follow the active desk's style (and light/dark) via the same
+   theme variables the editor uses. */
+#editor-empty-state {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 0;
+  color: var(--fg);
+  background: var(--theme-bg, var(--bg));
+  -webkit-app-region: drag; /* let the user drag the window from the blank area */
+  transition: padding-left 0.2s;
+}
+/* Centre within the space the open sidebar leaves, not the whole window:
+   pad past the panel whenever it's showing (it overlays from the left). */
+#app:has(#panel-overlay:not(.hidden)) #editor-empty-state {
+  padding-left: var(--panel-width, 300px);
+}
+#editor-empty-state.hidden {
+  display: none;
+}
+/* Hide the doc editor while the empty pane is up. */
+.empty-mode #editor-container {
+  display: none !important;
+}
+.empty-state-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  -webkit-app-region: no-drag;
+}
+.empty-state-title {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--fg);
+  opacity: 0.5;
+}
+.empty-state-actions {
+  display: flex;
+  gap: 12px;
+}
+.empty-state-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 20px;
+  min-width: 96px;
+  border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.empty-state-actions button:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  border-color: color-mix(in srgb, var(--fg) 45%, transparent);
+}
+.empty-state-actions button .tree-type-icon {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+}
+/* The notebook dot-grid icon is fill-based — keep it visible here too. */
+.empty-state-actions button .notebook-icon circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* "In the trash" banner — fixed strip above the editor. Pairs with the
+   editor's read-only lock so trashed files stay viewable without the
+   autosave loop quietly writing into a file the user has thrown away. */
+.trash-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  padding: 6px 16px;
+  text-align: center;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: #c0392b;
+  pointer-events: none;
+}
+.trash-banner.hidden {
+  display: none;
+}
+
+/* When a trashed file is open, gate input on the notebook canvas the
+   same way the editor's CodeMirror read-only compartment gates the doc
+   surface. Pointer events on the canvas itself (and its overlays) are
+   blocked; the toolbar / shelf stay reachable so the user can still
+   navigate. */
+body.file-in-trash #notebook-container .notes-canvas,
+body.file-in-trash #notebook-container .notes-canvas + * {
+  pointer-events: none;
+}
+
+#editor-container .cm-editor {
+  height: 100%;
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+}
+
+#editor-container .cm-editor.cm-focused {
+  outline: none;
+}
+
+/* Decorative per-style background layers mount as a
+   #background-layers-host div inserted as the editor's first child
+   (see background-layers/index.js) at z-index 0; the scroller sits
+   above it so text always paints over the composite. */
+#editor-container .cm-editor .cm-scroller {
+  position: relative;
+  z-index: 1;
+}
+
+#editor-container .cm-scroller {
+  padding: var(--padding);
+  padding-top: calc(var(--padding) + 30px);
+  overflow-y: auto;
+  font-family: var(--font-family) !important;
+}
+
+#editor-container .cm-content {
+  font-family: var(--font-family) !important;
+  /* The scroll runway below the last line — room to scroll it up to
+     the middle of the window — is measured and written inline by
+     editor/plugins/bottom-runway.js, on every doc surface. */
+}
+
+/* Typewriter mode owns the scroller geometry (boundary pinning + runway
+   lines) — keep the content runway out of its math. The runway plugin
+   stands aside too; this covers the frame before it notices. */
+#app.typewriter-mode #editor-container .cm-content {
+  padding-bottom: 0;
+}
+
+#editor-container .cm-line {
+  font-family: var(--font-family) !important;
+  line-height: var(--line-height);
+}
+
+#editor-container .cm-cursor,
+.zen-focus-overlay .cm-cursor,
+.selection-focus-overlay .cm-cursor {
+  border-left-color: var(--cursor);
+  border-left-width: 2px;
+}
+
+/* Block cursor mode — also targets the Zen Focus and Selection Focus
+   overlays, which mount their own CodeMirror outside `#editor-container`,
+   and `.cursor-mode-surface`: the marker `block-cursor.js#paintCursorMode`
+   stamps on whatever root it paints, which is how floating panes and
+   stack columns get the mode without this file learning their class
+   names. Its `.a.b .c` specificity clears the CodeMirror theme's own
+   `.cm-cursor` rule, which panes inherit from `createBaseExtensions`.
+   The cursor's `0.6em` width is relative to the cursor element's
+   computed font-size, which inherits from `.cm-scroller` (the main
+   editor uses --font-size; Zen uses --zen-font-size; Selection Focus
+   uses --selection-focus-font-size), so the block scales with whichever
+   surface it's painted in. */
+#editor-container.block-cursor .cm-cursor,
+.zen-focus-overlay.block-cursor .cm-cursor,
+.selection-focus-overlay.block-cursor .cm-cursor,
+.cursor-mode-surface.block-cursor .cm-cursor {
+  border-left: none;
+  background: var(--block-cursor-color, var(--cursor));
+  /* Kept in sync with the style-preview block swatch
+     (styles-panel-shared.js → applyPreviewCursorMode) so the caret looks the
+     same in the editor as it does in the preview. */
+  opacity: 0.85;
+  width: 0.6em !important;
+}
+
+/* Underline cursor mode — a block-width strip pinned below the
+   text. We keep the cm-cursor's natural height (= line height) and
+   draw the strip as a border-bottom so it sits at the bottom edge of
+   the line box, well clear of the descenders rather than overlapping
+   the bottom of the glyphs. Strip thickness is em-relative so it
+   scales with the surface's font size (Zen's larger font no longer
+   leaves a hairline strip under chunky text). */
+#editor-container.underline-cursor .cm-cursor,
+.zen-focus-overlay.underline-cursor .cm-cursor,
+.selection-focus-overlay.underline-cursor .cm-cursor,
+.cursor-mode-surface.underline-cursor .cm-cursor {
+  border-left: none;
+  border-bottom: 0.18em solid var(--block-cursor-color, var(--cursor));
+  background: transparent;
+  opacity: 0.7;
+  width: 0.6em !important;
+}
+
+/* Thick-line cursor mode — the ordinary vertical caret at 3px instead of
+   the default 2. Fixed pixels on purpose: this is a heavier caret, not a
+   caret scaled to the type, so it reads the same weight in Zen's larger
+   font as it does in a pane. It also takes the style's cursor colour
+   override, which the plain caret above does not — `--block-cursor-color`
+   is the resolved override for every non-system mode. */
+#editor-container.thick-cursor .cm-cursor,
+.zen-focus-overlay.thick-cursor .cm-cursor,
+.selection-focus-overlay.thick-cursor .cm-cursor,
+.cursor-mode-surface.thick-cursor .cm-cursor {
+  border-left: 3px solid var(--block-cursor-color, var(--cursor));
+  border-bottom: none;
+  background: transparent;
+  opacity: 1;
+  /* Overhang the line box by 2px at each end. CodeMirror writes the
+     caret's `top` and `height` inline from the measured line, so the
+     extra has to come from padding — which a content box adds to that
+     height — pulled back up by the same amount, so the caret grows
+     evenly instead of hanging below the text. `box-sizing` is stated
+     rather than inherited: base.css sets `border-box` on everything,
+     and under that the padding would eat the height instead of adding
+     to it and the caret would come out shorter. */
+  box-sizing: content-box;
+  padding-block: 2px;
+  margin-top: -2px;
+}
+
+/* Cursor glow — an optional halo behind a non-system caret, in its own
+   colour (`Cursor Glow` in the style's Colors) or in the caret's when
+   that is unset. Two shadows rather than one: a tight bright core so the
+   caret still reads as a hard edge, and a wide soft bloom that carries
+   the colour. `drop-shadow` was tried first and is wrong here — the
+   caret is an empty element drawn as a border, so a filter on it blurs
+   nothing and paints nothing. */
+.cursor-mode-surface.cursor-glow .cm-cursor,
+#editor-container.cursor-glow .cm-cursor,
+.zen-focus-overlay.cursor-glow .cm-cursor,
+.selection-focus-overlay.cursor-glow .cm-cursor {
+  /* `--cursor-glow-scale` is the style's glow intensity (block-cursor.js
+     paints it; 1 = the original 3px core + 10px bloom). */
+  box-shadow:
+    0 0 calc(3px * var(--cursor-glow-scale, 1)) var(--cursor-glow-color, var(--block-cursor-color, var(--cursor))),
+    0 0 calc(10px * var(--cursor-glow-scale, 1)) var(--cursor-glow-color, var(--block-cursor-color, var(--cursor)));
+}
+
+/* Steady caret — the style's Idle Animation set to None. CodeMirror
+   blinks by running an animation on the cursor layer; with none the
+   layer simply stays at full opacity. */
+.cursor-mode-surface.cursor-no-blink .cm-cursorLayer,
+#editor-container.cursor-no-blink .cm-cursorLayer,
+.zen-focus-overlay.cursor-no-blink .cm-cursorLayer,
+.selection-focus-overlay.cursor-no-blink .cm-cursorLayer {
+  animation: none !important;
+}
+
+/* Pulsing caret — Idle Animation set to Pulse: a slow swell between 20%
+   and full opacity in place of the blink. `!important` beats the
+   duration CodeMirror writes inline (its blink rate). CodeMirror
+   restarts its blink on every selection change by flipping the layer's
+   inline `animation-name` between `cm-blink` and `cm-blink2`; the second
+   rule follows that flip onto a twin keyframe, so a keystroke restarts
+   the pulse at full opacity the same way it restarts the blink. The
+   preview pane runs the same keyframes (styles-panel.css). */
+.cursor-mode-surface.cursor-pulse .cm-focused .cm-cursorLayer,
+#editor-container.cursor-pulse .cm-focused .cm-cursorLayer,
+.zen-focus-overlay.cursor-pulse .cm-focused .cm-cursorLayer,
+.selection-focus-overlay.cursor-pulse .cm-focused .cm-cursorLayer {
+  animation: ennous-cursor-pulse 2.4s ease-in-out infinite !important;
+}
+.cursor-mode-surface.cursor-pulse .cm-focused .cm-cursorLayer[style*="cm-blink2"],
+#editor-container.cursor-pulse .cm-focused .cm-cursorLayer[style*="cm-blink2"],
+.zen-focus-overlay.cursor-pulse .cm-focused .cm-cursorLayer[style*="cm-blink2"],
+.selection-focus-overlay.cursor-pulse .cm-focused .cm-cursorLayer[style*="cm-blink2"] {
+  animation-name: ennous-cursor-pulse-2 !important;
+}
+@keyframes ennous-cursor-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+@keyframes ennous-cursor-pulse-2 {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+/* The caret at rest — the editor isn't the one taking keys (focus is in
+   another pane, the sidebar, the palette) or the app is in the
+   background. caret-rest.js marks the editor `data-caret="rest"`; the
+   caret stays where it was instead of vanishing, its colour drained and
+   faded, and still. On the layer, so it reaches every caret shape at
+   once (each keeps its own opacity under it) and the glow greys with
+   the caret. Only on the surfaces block-cursor.js paints: the main
+   editor, the overlays, panes and stack columns — a card or a pinned
+   outline still hides an unfocused caret (cards.css, outline.css). The
+   `#editor-container` row outranks that surface's pulse rule, which a
+   stale `cm-focused` could otherwise keep running. */
+.cursor-mode-surface .cm-editor[data-caret="rest"] > .cm-scroller > .cm-cursorLayer,
+#editor-container .cm-editor[data-caret="rest"] > .cm-scroller > .cm-cursorLayer {
+  animation: none !important;
+  opacity: 0.35;
+  filter: grayscale(1);
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+.cursor-mode-surface .cm-editor[data-caret="rest"] > .cm-scroller > .cm-cursorLayer .cm-cursor {
+  display: block;
+}
+
+
+
+/* ===== Line Indicator (per-style "highlight current line" affordance) =====
+   The editor's createLineIndicatorPlugin appends a `.ennous-line-ind`
+   overlay inside `view.scrollDOM`; its top + height track the cursor's
+   actual visual line (via `view.coordsAtPos`), so wrapped lines pick
+   the right band rather than centring inside a paragraph. The
+   container carries a `line-ind-<variant>` class — the rules below
+   skin the overlay accordingly. The preview pane uses the same
+   `.preview-active-line` shim it always had, since it only ever shows
+   one short line of demo text. */
+/* Every mark resolves its colour through `--line-ind-paint` so the
+   unfocused state is one swap rather than an override per variant. The
+   two states mirror the pane border exactly: the live surface paints in
+   the caret colour, an unfocused one in the panel-border grey. That
+   grey is itself translucent, so the highlight's wash mixes at a higher
+   ratio (`--line-ind-wash`) to land at a comparable weight instead of
+   fading to nothing. */
+.ennous-line-ind,
+.preview-active-line {
+  --line-ind-paint: var(--line-indicator-color, var(--cursor));
+  --line-ind-wash: 10%;
+}
+.ennous-line-ind.ennous-line-ind-muted {
+  --line-ind-paint: var(--panel-border, rgba(128, 128, 128, 0.35));
+  --line-ind-wash: 28%;
+}
+/* The wash is a band up from the line's foot, `--line-ind-highlight-h`
+   of it (100% — the default — is the whole line, as it always was). */
+.line-ind-highlight .ennous-line-ind,
+.line-ind-highlight .preview-active-line {
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--line-ind-paint) var(--line-ind-wash), transparent),
+    color-mix(in srgb, var(--line-ind-paint) var(--line-ind-wash), transparent));
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% var(--line-ind-highlight-h, 100%);
+}
+/* Borders sit 10 px outside the text column (matching the arrow gap)
+   rather than hugging the text edge, so the indicator reads as a
+   marker beside the line rather than a frame around it. ::before is
+   the left stripe; ::after (Border only) is the right stripe. */
+.line-ind-left-border .ennous-line-ind::before,
+.line-ind-left-border .preview-active-line::before,
+.line-ind-border .ennous-line-ind::before,
+.line-ind-border .preview-active-line::before,
+.line-ind-border .ennous-line-ind::after,
+.line-ind-border .preview-active-line::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: var(--line-ind-paint);
+  pointer-events: none;
+}
+.line-ind-left-border .ennous-line-ind::before,
+.line-ind-left-border .preview-active-line::before,
+.line-ind-border .ennous-line-ind::before,
+.line-ind-border .preview-active-line::before {
+  left: -13px;
+}
+.line-ind-border .ennous-line-ind::after,
+.line-ind-border .preview-active-line::after {
+  right: -13px;
+}
+/* Underline — a rule under the current line, across the text column
+   (the overlay's width; edge to edge in flush mode). The overlay is the
+   caret's glyph box, not the line box, so it hangs 3 px below the
+   descenders; the preview's line is a whole line box, whose leading
+   already clears them. */
+.line-ind-underline .ennous-line-ind::after,
+.line-ind-underline .preview-active-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: var(--line-ind-underline-h, 2px);
+  border-radius: 1px;
+  background-color: var(--line-ind-paint);
+  pointer-events: none;
+}
+.line-ind-underline .preview-active-line::after {
+  bottom: 0;
+}
+.line-ind-left-arrow .preview-active-line,
+.line-ind-double-arrow .preview-active-line,
+.line-ind-left-border .preview-active-line,
+.line-ind-border .preview-active-line,
+.line-ind-underline .preview-active-line {
+  position: relative;
+}
+.line-ind-left-arrow .ennous-line-ind::before,
+.line-ind-left-arrow .preview-active-line::before,
+.line-ind-double-arrow .ennous-line-ind::before,
+.line-ind-double-arrow .preview-active-line::before,
+.line-ind-double-arrow .ennous-line-ind::after,
+.line-ind-double-arrow .preview-active-line::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.line-ind-left-arrow .ennous-line-ind::before,
+.line-ind-left-arrow .preview-active-line::before,
+.line-ind-double-arrow .ennous-line-ind::before,
+.line-ind-double-arrow .preview-active-line::before {
+  left: -18px;
+  border-left: 8px solid var(--line-ind-paint);
+}
+.line-ind-double-arrow .ennous-line-ind::after,
+.line-ind-double-arrow .preview-active-line::after {
+  right: -18px;
+  border-right: 8px solid var(--line-ind-paint);
+}
+
+/* Flush mode (panes, stack columns) — the overlay already spans the
+   host's inner edges, so the marks sit *inside* it rather than hanging
+   in a gutter that doesn't exist. Without this they landed under the
+   pane's rounded border and were clipped away. Overrides the shared
+   offsets above, so it has to come after them. */
+.ennous-line-ind-flush.ennous-line-ind-left-border::before,
+.ennous-line-ind-flush.ennous-line-ind-border::before {
+  left: 0;
+}
+.ennous-line-ind-flush.ennous-line-ind-border::after {
+  right: 0;
+}
+.ennous-line-ind-flush.ennous-line-ind-left-arrow::before,
+.ennous-line-ind-flush.ennous-line-ind-double-arrow::before {
+  left: 2px;
+}
+.ennous-line-ind-flush.ennous-line-ind-double-arrow::after {
+  right: 2px;
+}
+
+#editor-container .cm-selectionBackground {
+  background: var(--selection, rgba(128, 128, 128, 0.3)) !important;
+}
+
+/* CodeMirror's drawSelection() paints its own selection layer, so
+   browser-native ::selection rendering on top of it produced a
+   doubled rectangle in project view (where block-replace decorations
+   shift native selection off by a line). Make native selection
+   transparent and let drawSelection own the visuals.
+
+   Scoped to `.cm-editor` rather than `#editor-container` so it reaches
+   every surface: panes, stack columns and the Zen / Selection Focus
+   overlays each mount their own CodeMirror outside the main container
+   and were all still painting both. CodeMirror's own version of this
+   rule only reaches `.cm-line` and its descendants, and a replace
+   decoration's widget — a link pill, a citation — renders outside the
+   line's span, so the two together are what actually covers a line.
+   `!important` because CodeMirror's is important too, and a tie has to
+   land on transparent. */
+.cm-editor ::selection {
+  background: transparent !important;
+}
+.cm-editor ::-moz-selection {
+  background: transparent !important;
+}
+
+#editor-container .cm-gutters {
+  display: none;
+}
+
+/* Heading `#` markers are collapsed away by a replace decoration when
+   the cursor isn't on the heading line (see headingIndentPlugin). No
+   positioning CSS is needed — the syntax highlighter handles dimming. */
+
+
+
+/* Column width resizer — wide hit area, thin visible line.
+   Hidden by default to keep the writing surface untouchable; revealed
+   only while the user holds CMD (or while a drag is in progress). */
+.column-resizer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  padding: 0 20px;
+  margin-left: -20px;
+  cursor: col-resize;
+  background-clip: content-box;
+  z-index: 50;
+  background: transparent;
+  transition: background 0.15s;
+  display: none;
+}
+
+body.cmd-held .column-resizer,
+.column-resizer.dragging {
+  display: block;
+}
+
+.column-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 19px;
+  width: 3px;
+  border-radius: 1.5px;
+  background: var(--fg, currentColor);
+  opacity: 0;
+  transition: opacity 0.5s ease-in;
+}
+
+/* Holding CMD makes the resizer hit-testable (see the display rule
+   above) but the rail itself stays invisible until the user actually
+   hovers over it — preserving the original "discover on hover" feel
+   while gating any interaction behind the modifier key. */
+.column-resizer.hover::after {
+  opacity: 0.15;
+  transition: opacity 0.5s ease-in;
+}
+
+.column-resizer.dragging::after {
+  opacity: 0.35;
+  transition: opacity 0s;
+}
+
+/* Fade out instantly when hover/dragging classes are removed */
+.column-resizer:not(.hover):not(.dragging)::after {
+  transition: opacity 0s;
+}
+
+/* Column mover — vertical grip sitting just outside one of the column
+   resizers while "Make space for panes" is active. Drag horizontally
+   to slide the column left/right without changing its width. Reveal
+   matches the resizers: hidden by default, surfaced only when Cmd is
+   held AND the user is hovering either a resizer rail or a mover
+   handle itself. The pill is rotated 90° so its long axis runs
+   vertical and aligns with the resize bars.                          */
+.column-mover {
+  position: fixed;
+  /* Long axis = vertical. The two dimensions are swapped from a
+     horizontal grip: 14 px wide, 40 px tall. */
+  width: 14px;
+  height: 40px;
+  cursor: grab;
+  z-index: 50;
+  border-radius: 4px;
+  background: transparent;
+  transition: opacity 0.2s ease;
+  display: none;
+}
+body.cmd-held .column-mover.hover,
+body.cmd-held .column-mover:hover,
+.column-mover.dragging {
+  display: block;
+  opacity: 1;
+}
+.column-mover:hover { cursor: grab; }
+.column-mover.dragging { cursor: grabbing; }
+.column-mover::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--fg, currentColor);
+  opacity: 0.35;
+}
+.column-mover:hover::after { opacity: 0.6; }
+.column-mover.dragging::after { opacity: 0.7; }
+
+/* Rendered markdown links (when cursor is outside) */
+.cm-link-rendered {
+  color: var(--link, currentColor);
+  text-decoration: underline;
+  text-decoration-color: var(--link, currentColor);
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: text-decoration-color 0.15s;
+}
+.cm-link-rendered:hover {
+  text-decoration-color: var(--fg);
+}
+
+/* A link to a PDF or notebook bookmark carries the bookmark's ribbon, in
+   its colour (links/bookmark-colors.js), just ahead of the text. The svg
+   is cropped to the ribbon, so the ribbon is exactly one font size tall
+   (12 : 17.5 is its aspect) and sits over the same span a glyph box
+   does, descender to ascender. */
+.cm-link-bm-icon {
+  display: inline-block;
+  height: 1em;
+  width: calc(1em * 12 / 17.5);
+  margin-right: 0.25em;
+  vertical-align: -0.2em;
+}
+.cm-link-bm-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Colour unknown on this device (a deleted bookmark, a notebook not yet
+   opened here): the ribbon in the link's own colour, faded. */
+.cm-link-bm-icon.unknown { opacity: 0.45; }
+
+/* Block quote: subtle left rule + indent. The border colour is the text
+   colour at 50% so it sits close to the prose without competing with it. */
+.cm-line.cm-blockquote {
+  padding-left: 0.9em;
+  border-left: 2px solid color-mix(in srgb, var(--style-fg, var(--fg)) 50%, transparent);
+}
+
+/* Markdown checkbox lists: render `- [ ]` / `- [x]` as an inline checkbox
+   widget. Click toggles the doc text — see plugins/checkbox-list.js. */
+.cm-task-checkbox {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.4em;
+  vertical-align: -0.1em;
+  border: 1.5px solid color-mix(in srgb, var(--style-fg, var(--fg)) 60%, transparent);
+  border-radius: 3px;
+  cursor: pointer;
+  position: relative;
+  background: transparent;
+  box-sizing: border-box;
+  flex: none;
+}
+.cm-task-checkbox.checked {
+  background: color-mix(in srgb, var(--style-fg, var(--fg)) 70%, transparent);
+  border-color: color-mix(in srgb, var(--style-fg, var(--fg)) 70%, transparent);
+}
+.cm-task-checkbox.checked::after {
+  content: "";
+  position: absolute;
+  left: 0.18em;
+  top: 0.02em;
+  width: 0.28em;
+  height: 0.5em;
+  border: solid var(--style-bg, var(--bg, #fff));
+  border-width: 0 0.13em 0.13em 0;
+  transform: rotate(45deg);
+}
+/* The list-marker text (`- `) before a checkbox is redundant once the
+   checkbox itself is visible. Hide the dash when it precedes a task
+   widget — markdown-list rendering keeps the marker dimmed via the
+   syntax highlighter's processingInstruction tag, but here it competes
+   with the checkbox. */
+.cm-task-line .cm-task-marker {
+  display: none;
+}
+
+/* Markdown tables: a GFM pipe table renders as a real <table> while the
+   cursor is elsewhere, reverting to editable raw source when the caret
+   enters it — see plugins/table-renderer.js. Colours derive from the
+   editor text colour so tables stay on-theme in light and dark.
+   The space above and below is padding, never margin: the wrapper is a
+   block widget, CodeMirror's height map measures it without its margins,
+   and every line below the table then sat 1em lower on screen than
+   CodeMirror believed — enough that ArrowUp anywhere below a table
+   skipped straight to the top of the document (README-TECHNICAL,
+   "Never put vertical margin on a CM block"). */
+.cm-md-table-wrap {
+  padding: 0.5em 0;
+  /* Width 0, stretched to the column by min-width: a table too wide for
+     a narrow pane scrolls sideways inside the wrapper. Sized by its
+     content, the wrapper pushed the editor's own content wider instead,
+     and the whole document scrolled sideways with it. */
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
+  overflow-x: auto;
+  cursor: text;
+}
+.cm-md-table {
+  border-collapse: collapse;
+  font: inherit;
+  color: inherit;
+  line-height: 1.4;
+  /* The editor's line wrapping sets `overflow-wrap: anywhere` on the
+     content, and a table inherits it — under which every word's minimum
+     width is one letter, so the layout starved a short column down to
+     one: a "1980" stacked a digit a line. `break-word` still breaks a
+     word too long for its cell but leaves the words' widths alone. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  white-space: normal;
+}
+/* Widths from the delimiter row (table-model.js): percentages of the
+   column, the table across all of it. Still the auto layout, not
+   `fixed`, so no column goes narrower than its longest word — at whole-
+   percent widths a fixed layout broke a year in the middle when its
+   column came out a pixel short. */
+.cm-md-table.cm-md-table-sized {
+  width: 100%;
+}
+.cm-md-table th,
+.cm-md-table td {
+  border: 1px solid color-mix(in srgb, var(--style-fg, var(--fg)) 28%, transparent);
+  padding: 0.28em 0.6em;
+  text-align: left;
+  vertical-align: top;
+}
+.cm-md-table th {
+  position: relative;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--style-fg, var(--fg)) 8%, transparent);
+}
+/* Column grips (table-resize.js): a strip over each inner border of the
+   header, reaching down the whole table (`--cm-md-table-h`, measured on
+   pointer entry). Invisible until the pointer is on one. */
+.cm-md-table-resizer {
+  position: absolute;
+  top: 0;
+  right: -5px;
+  width: 9px;
+  height: var(--cm-md-table-h, 100%);
+  cursor: col-resize;
+  z-index: 1;
+  touch-action: none;
+}
+.cm-md-table-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--link, currentColor);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.cm-md-table-resizer:hover::after,
+.cm-md-table-resizer.active::after {
+  opacity: 0.55;
+}
+.cm-md-table-resizing,
+.cm-md-table-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+/* Inline formatting inside cells (see table-cells.js). */
+.cm-md-table code {
+  font-family: "Fira Code", "Consolas", monospace;
+  font-size: 0.9em;
+  padding: 0 0.25em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--style-fg, var(--fg)) 10%, transparent);
+}
+.cm-md-table .cm-md-table-link {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link, currentColor) 45%, transparent);
+  text-underline-offset: 2px;
+  color: var(--link, currentColor);
+}
+/* A bare URL: one line, cut short. The cap is absolute in a content-
+   sized table, since that is what its column's minimum is measured
+   from (a percentage would measure as the whole URL). */
+.cm-md-table .cm-md-table-url {
+  display: inline-block;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+}
+.cm-md-table.cm-md-table-sized .cm-md-table-url {
+  /* Contributes nothing to the column's minimum (width 0) and fills
+     whatever width the column was given (min-width 100%), so a sized
+     column can be dragged narrower than the label and cuts it there. */
+  width: 0;
+  min-width: 100%;
+  max-width: none;
+}
+.cm-md-table .cm-md-table-image {
+  font-style: italic;
+  opacity: 0.7;
+}
+.cm-md-table mark {
+  background: color-mix(in srgb, #ffe066 55%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
+
+/* Tab marker (`---Tab name---`, plus nested `---A---/---B---`): a
+   compact rounded pill that round-trips to a real Google Doc tab on
+   push/pull. Replaces the line contents while the cursor is on a
+   different line; the raw text re-appears as soon as the user moves
+   into the marker line to edit it. The leading glyph is an SVG icon
+   sourced from `editor/plugins/tab-marker.js` (replace the placeholder
+   inline SVG with the Google Docs asset). Nested markers get a
+   slightly deeper outline so the parent-chain reads at a glance. */
+.cm-tab-marker-line {
+  text-align: center;
+  /* Use padding (measured inside the line's box) rather than margin —
+     CodeMirror's height map doesn't include margin in the line's
+     getBoundingClientRect, which makes posAtCoords walk into a
+     "space" pseudo-block above the line and skip the entire line
+     when navigating ArrowUp across it. */
+  padding: 0.6em 0;
+}
+.cm-tab-marker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.15em 0.75em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--style-fg, var(--fg)) 12%, transparent);
+  color: color-mix(in srgb, var(--style-fg, var(--fg)) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--style-fg, var(--fg)) 30%, transparent);
+  font-size: 0.85em;
+  letter-spacing: 0.01em;
+  user-select: none;
+}
+.cm-tab-marker-pill.cm-tab-marker-nested {
+  border-color: color-mix(in srgb, var(--style-fg, var(--fg)) 45%, transparent);
+}
+.cm-tab-marker-icon {
+  display: inline-flex;
+  align-items: center;
+  color: color-mix(in srgb, var(--style-fg, var(--fg)) 70%, transparent);
+}
+.cm-tab-marker-icon svg {
+  display: block;
+}
+.cm-tab-marker-label {
+  white-space: nowrap;
+}
+
+/* Horizontal rule (plugins/horizontal-rule.js): a thematic break's row
+   keeps its dashes — so the line height and the caret's stops are the
+   text's — but stops painting them, and draws a 1px rule centred on the
+   row across 70% of the column. Text fill, not `color`, is what goes
+   transparent, so `currentColor` is still the surface's text colour. A
+   caret on the row drops the class and the markdown shows again. */
+.cm-line.cm-ennous-hr {
+  position: relative;
+}
+.cm-line.cm-ennous-hr,
+.cm-line.cm-ennous-hr * {
+  -webkit-text-fill-color: transparent;
+}
+.cm-line.cm-ennous-hr::after {
+  content: "";
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  top: calc(50% - 0.5px);
+  height: 1px;
+  background: color-mix(in srgb, currentColor 45%, transparent);
+  pointer-events: none;
+}

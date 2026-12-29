@@ -1,0 +1,34 @@
+[package]
+name = "ennous-jot"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+members = [".", "core", "tauri-plugin-jot"]
+
+[lib]
+name = "ennous_jot_lib"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+jot-core = { path = "core" }
+tauri-plugin-jot = { path = "tauri-plugin-jot" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-clipboard-manager = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "6"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-global-shortcut = "2"
+notify = { version = "6", features = ["macos_fsevent"] }
+
+[profile.release]
+strip = true

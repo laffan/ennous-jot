@@ -1,0 +1,90 @@
+/* ===== Ratchet Mode ===== */
+.ratchet-durations { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
+.ratchet-durations > :first-child { grid-column: 1 / -1; }
+
+/* Ratchet active state — typewriter-like scrolling, current line centered */
+
+.ratchet-timer {
+  position: fixed;
+  top: calc(var(--top-chrome-inset, 0px) + 10px);
+  /* Over the text column, not the window — see .word-count-display. */
+  left: var(--doc-column-center, 50%);
+  transform: translateX(-50%);
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  color: var(--sidebar-fg);
+  background: var(--theme-bg, var(--bg));
+  padding: 2px 8px;
+  border-radius: 6px;
+  z-index: var(--z-modal-top);
+  opacity: 0.6;
+}
+
+/* An untimed session has no countdown; the slot holds the way out. */
+.ratchet-timer.untimed {
+  border: none;
+  margin: 0;
+  cursor: pointer;
+  line-height: inherit;
+  transition: opacity 0.15s ease;
+}
+
+.ratchet-timer.untimed:hover,
+.ratchet-timer.untimed:focus-visible {
+  opacity: 1;
+}
+
+/* Word count pill — occupies the same slot as the ratchet timer when
+   ratchet is off. When both are active, the word count stacks directly
+   below the timer (body.ratchet-active rule below). */
+.word-count-display {
+  position: fixed;
+  top: calc(var(--top-chrome-inset, 0px) + 10px);
+  /* Centred over the text column rather than the window: a pane, the
+     sidebar or the Overview moves the column off-centre, and the pill
+     goes with it. `--doc-column-center` is published by
+     editor/modes.js#applyColumnLayout. */
+  left: var(--doc-column-center, 50%);
+  transform: translateX(-50%);
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  color: var(--sidebar-fg);
+  background: var(--theme-bg, var(--bg));
+  padding: 2px 8px;
+  border-radius: 6px;
+  /* Over the page's chrome (panes, sidebar, stickies) but under every
+     transient overlay, popover and modal — the command palette's and a
+     modal's darkening cover it like the rest of the page. */
+  z-index: calc(var(--z-overlay) - 1);
+  opacity: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* When ratchet is also visible, push the word count down to sit below
+   the timer. The JS toggles `.stacked` based on state.ratchetMode. */
+.word-count-display.stacked {
+  top: calc(var(--top-chrome-inset, 0px) + 34px);
+}
+
+/* The main editor's column means nothing over a stack, a PDF or a
+   Project Overview — back to the window's centre there. */
+body.stack-mode .word-count-display,
+body.stack-mode .ratchet-timer,
+body.pdf-mode .word-count-display,
+body.pdf-mode .ratchet-timer,
+body.project-overview-active .word-count-display,
+body.project-overview-active .ratchet-timer {
+  left: 50%;
+}
+
+/* Hide word count pill in notebook mode — it's a doc-only feature. */
+body.notebook-mode .word-count-display {
+  display: none;
+}
+
+/* Nothing to count on the "No file selected" pane (word-count.js stands
+   the pill down there too; this covers the frame before it runs). */
+body.empty-mode .word-count-display {
+  display: none;
+}

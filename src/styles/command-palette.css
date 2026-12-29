@@ -1,0 +1,60 @@
+/* Command palette (command-palette.js), and the file and desk pickers
+   that run in it: a field over a .ui-list, floating high on the page. */
+.cmd-palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(20vh, 160px) 16px 16px;
+  background: rgb(0 0 0 / .32);
+}
+.cmd-palette { position: relative; display: flex; flex-direction: column; gap: 8px; width: min(420px, 100%); max-height: 60vh; padding: 8px; }
+.cmd-palette .cmd-palette-input { flex: none; height: 34px; font-size: 14px; }
+
+.cmd-palette-list {
+  overflow-y: auto;
+  /* A flick at the end of the list doesn't move the page beneath. */
+  overscroll-behavior: contain;
+  /* iPadOS paints a scroll as it happens only on a layer of its own. */
+  will-change: scroll-position;
+}
+.cmd-palette-list > .cmd-palette-section:not(:first-child) { padding-top: 12px; }
+/* The pointer moves the highlight itself: one row lit, never two. */
+.cmd-palette-list > [aria-current="false"]:hover { background: none; }
+
+.cmd-palette-icon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; }
+.cmd-palette .cmd-palette-icon svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* A project's or a desk's own glyph, at the size it is drawn for. */
+.cmd-palette .cmd-palette-icon .custom-icon { width: 15px; height: 15px; stroke-width: 1; }
+/* After a name: the desk it is on, the ratchet mark. */
+.cmd-palette-label-suffix { flex: none; display: inline-flex; align-items: center; }
+
+/* A row's second action. */
+.cmd-palette .cmd-palette-trailing { width: 22px; height: 22px; margin-right: -3px; }
+.cmd-palette .cmd-palette-trailing svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The panes a file is open in, as the sidebar marks them, on one line. */
+.cmd-palette-pane-indicators { flex: none; display: inline-flex; align-items: center; }
+.cmd-palette-pane-indicators .tree-pane-indicators { position: static; flex-direction: row; align-items: center; gap: 4px; margin: 0; }
+.cmd-palette-pane-indicators .tree-docked-pane { height: auto; }
+.cmd-palette-pane-indicators .tree-docked-pane-name { display: none; }
+
+/* In the field's right end: the file picker's every-desk toggle. */
+.cmd-palette.has-accessory .cmd-palette-input { padding-right: 38px; }
+.cmd-palette-accessory { position: absolute; top: 11px; right: 11px; }
+
+/* The hover preview (command-palette-preview.js), out to the left. */
+.cmd-palette-preview { position: fixed; z-index: 1; padding: 10px 12px; pointer-events: none; animation: cmd-palette-preview-fly 180ms ease-out both; }
+@keyframes cmd-palette-preview-fly {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cmd-palette-preview { animation: none; }
+}
+.cmd-palette-preview-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cmd-palette-preview-title > svg, .cmd-palette-preview-title > .tree-type-icon { width: 14px; height: 14px; }
+.cmd-palette-preview .inbox-preview-doc { max-height: calc(6 * 1.4em); opacity: 0.6; }
+.cmd-palette-preview .inbox-preview-notebook img { max-height: 180px; }

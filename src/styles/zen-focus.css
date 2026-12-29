@@ -1,0 +1,239 @@
+/* Zen Focus — fullscreen distraction-free overlay. The overlay sits
+ * at --z-zen: above every other piece of chrome, so sidebars, toolbars,
+ * panes, and shelves all disappear behind its background, but under the
+ * popover and modal bands — the command palette, Settings and the style
+ * editor open over Zen, not behind it.
+ * The Zen editor is a freshly-built CodeMirror inside the stage; the
+ * source editor stays put in its own DOM and gets the final content
+ * pushed back on exit. */
+
+.zen-focus-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-zen);
+  background: var(--bg);
+  color: var(--fg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4vw;
+  --zen-font-size: 30px;
+  animation: zen-focus-fade-in 200ms ease-out;
+}
+
+@keyframes zen-focus-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Gradient curtains — fade the top and bottom thirds back to the
+ * theme background so the user works in the centre band. */
+.zen-focus-overlay::before,
+.zen-focus-overlay::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 33vh;
+  pointer-events: none;
+  z-index: 2;
+}
+.zen-focus-overlay::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 30%, transparent 100%);
+}
+.zen-focus-overlay::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--bg) 0%, var(--bg) 30%, transparent 100%);
+}
+
+/* Frosted glass — the text blurs as soon as it leaves the centred
+ * lines, rising toward the screen edges, with the gradient curtains
+ * still fading it out on top. Each frost runs from the edge of the
+ * centred band (`--zen-frost-inner`: half the band's height, set by
+ * zen-focus.js#placeZenFrost from Centered lines and the measured line
+ * height) out to its screen edge, so more centred lines push the blur
+ * outward toward the curtains.
+ *
+ * Three stacked blur bands per edge, their fades staggered across the
+ * whole frost — the stronger the blur, the further out it starts — so
+ * the blur is at its faintest at the band edge and reaches full
+ * strength only at the window edge, where the last band's fade ends. Every mask is
+ * transparent at the inner edge, which is where a backdrop blur shows a
+ * seam (it can't sample past its own box); the outer edges are the
+ * screen's, under the curtains' solid --bg. The radii are set inline by
+ * zen-focus.js#applyZenFrost, scaled by the Blur slider. */
+.zen-focus-frost {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.zen-focus-frost-top {
+  top: 0;
+  bottom: calc(50% + var(--zen-frost-inner, 22px));
+}
+.zen-focus-frost-bottom {
+  bottom: 0;
+  top: calc(50% + var(--zen-frost-inner, 22px));
+}
+.zen-focus-frost > span {
+  position: absolute;
+  inset: 0;
+}
+/* Top frost: its inner edge is its bottom, so the ramps run upward. */
+.zen-focus-frost-top > span:nth-child(1) {
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 45%);
+  mask-image: linear-gradient(to top, transparent 0%, #000 45%);
+}
+.zen-focus-frost-top > span:nth-child(2) {
+  -webkit-mask-image: linear-gradient(to top, transparent 20%, #000 75%);
+  mask-image: linear-gradient(to top, transparent 20%, #000 75%);
+}
+.zen-focus-frost-top > span:nth-child(3) {
+  -webkit-mask-image: linear-gradient(to top, transparent 45%, #000 100%);
+  mask-image: linear-gradient(to top, transparent 45%, #000 100%);
+}
+.zen-focus-frost-bottom > span:nth-child(1) {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+}
+.zen-focus-frost-bottom > span:nth-child(2) {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 20%, #000 75%);
+  mask-image: linear-gradient(to bottom, transparent 20%, #000 75%);
+}
+.zen-focus-frost-bottom > span:nth-child(3) {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 45%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 45%, #000 100%);
+}
+
+.zen-focus-stage {
+  /* Room outside the text column for the line indicator's arrows and
+     border stripes, which hang 13-18 px off the text edge. The stage
+     grows by the same amount it gives away, so the measure the user
+     dialled in is still exactly --column-width — without it the
+     scroller clipped the marks at the column edge. */
+  --overlay-gutter: 28px;
+  /* Zen's text size stands in for the document's. Headings are sized
+     as multiples of --font-size (markdown-highlight.js#headingFontScale),
+     so without this they kept the main editor's absolute size while the
+     body text grew to Zen's — an H1 smaller than the prose around it.
+     Re-pointing the property here keeps every level in the proportion
+     it has in the main editor, as a floating pane's size override does. */
+  --font-size: var(--zen-font-size);
+  /* Track the editor's --column-width so resizing in Zen matches the
+     main editor. Capped at 100 % to keep narrow viewports tidy. */
+  width: min(100%, calc(var(--column-width, 800px) + 2 * var(--overlay-gutter)));
+  height: 100%;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+/* Column resizers inside the Zen overlay — share the visual treatment
+   and cmd-held reveal of the main editor resizers so dragging the
+   column width is identical to normal mode. The overlay paints above
+   `body.cmd-held` so an inner copy of the class flip is unnecessary. */
+.zen-focus-overlay .column-resizer {
+  z-index: 4;
+}
+
+/* Shadow CodeMirror styling — applies to the .cm-editor created
+ * inside the stage. No focus ring; full height; transparent
+ * background; 50vh top/bottom padding so the cursor's line can sit
+ * at the window's vertical centre regardless of where it is in the
+ * document. */
+.zen-focus-stage .cm-editor,
+.zen-focus-stage .cm-editor.cm-focused {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  outline: none;
+  border: none;
+}
+.zen-focus-stage .cm-scroller {
+  font-size: var(--zen-font-size);
+  line-height: 1.5;
+  padding: 50vh var(--overlay-gutter);
+  scrollbar-width: none;
+}
+.zen-focus-stage .cm-scroller::-webkit-scrollbar { display: none; }
+
+/* Focus mode auto-engages in Zen (zen-focus.js sets state.focusMode
+ * on enter, restores on exit). Surrounding-sentence dim therefore
+ * uses the user's existing focus-mode opacity setting — no Zen
+ * override; the existing slider in Settings > Editor > Focus mode
+ * is the single source of truth. */
+
+/* While Zen is open, hide the floating chrome that would otherwise
+ * peek through. The typewriter boundary is hidden too in case the
+ * user already had typewriter mode on. The touch-mode pills and the
+ * sync indicator ride the modal band, above --z-zen, so they have to
+ * be hidden by name to stay behind Zen as they always have. */
+body.zen-focus-active .ratchet-timer,
+body.zen-focus-active .word-count-display,
+body.zen-focus-active .sidebar-floating-toggle,
+body.zen-focus-active .cmd-floating-button,
+body.zen-focus-active .sync-indicator,
+body.zen-focus-active .typewriter-boundary {
+  display: none !important;
+}
+
+/* Hide the main editor's column resizers + mover while Zen is open —
+   Zen mounts its own pair inside the overlay so two sets stacking
+   would just confuse the click path. */
+body.zen-focus-active > .column-resizer,
+body.zen-focus-active > .column-mover {
+  display: none !important;
+}
+
+/* The bar at the foot of Zen and Selection Focus (editor/focus-bar.js). */
+.focus-bar-dock {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  padding: 0 12px max(16px, env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+.focus-bar-handle {
+  position: absolute;
+  bottom: 10px;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ui-track);
+  opacity: 0;
+  transition: opacity 180ms;
+}
+.focus-bar-dock.is-near:not(.is-open) .focus-bar-handle { opacity: 1; }
+/* Out of sight but still there for the Tab key, which opens it. */
+.focus-bar {
+  max-width: 100%;
+  padding: 0 4px;
+  font-family: system-ui, sans-serif;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 180ms, transform 180ms;
+}
+.focus-bar-dock.is-open .focus-bar { opacity: 1; transform: none; pointer-events: auto; }
+.focus-bar > hr { margin: 0; }
+.focus-bar-cell { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.focus-bar-cell .ui-slider { width: 136px; }
+.focus-bar kbd { margin-left: 6px; font: inherit; color: var(--ui-ink-2); }
+.focus-bar > .ui-button { margin: 0 4px; }
+/* No room for one line: a grid of cells instead. */
+@media (max-width: 860px) {
+  .focus-bar.ui-bar { flex-wrap: wrap; justify-content: center; gap: 4px 0; padding: 8px 4px; }
+  .focus-bar > hr { display: none; }
+}
+
+/* A title is off limits in Zen (editor/zen-title-lock.js): faded, and
+   the pointer reads it as text it can't type into. */
+.zen-focus-overlay .zen-title-locked {
+  opacity: 0.6;
+  cursor: default;
+}

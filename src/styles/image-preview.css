@@ -1,0 +1,159 @@
+/* Inline image + optional caption rendered inside the editor for
+   `![alt | caption](filename.png)` references. */
+.cm-ennous-image-wrapper {
+  display: block;
+  margin: 0.6em auto;
+  max-width: 100%;
+  text-align: center;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cm-ennous-image-wrapper .cm-ennous-image {
+  display: inline-block;
+  max-width: 100%;
+  max-height: 50vh;
+  width: auto;
+  height: auto;
+  border-radius: 3px;
+  vertical-align: bottom;
+}
+
+.cm-ennous-image-wrapper .cm-ennous-image-caption {
+  display: block;
+  margin-top: 0.3em;
+  font-size: calc(var(--font-size, 16px) * 0.85);
+  line-height: 1.35;
+  opacity: 0.7;
+  font-style: italic;
+  max-width: 100%;
+  word-wrap: break-word;
+}
+
+.cm-ennous-image-wrapper.cm-ennous-image-missing::before {
+  content: "\26a0 image missing";
+  display: inline-block;
+  padding: 0.4em 0.8em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fg, #888) 10%, transparent);
+  color: var(--fg, #ccc);
+  font-size: 0.85em;
+  opacity: 0.65;
+}
+
+/* Hover tooltip (used by the Images folder rows in the sidebar). */
+.ennous-image-tooltip {
+  position: fixed;
+  z-index: var(--z-popover);
+  max-width: 320px;
+  padding: 6px;
+  background: var(--bg, #1e1e1e);
+  border: 1px solid color-mix(in srgb, var(--fg, #888) 25%, transparent);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.ennous-image-tooltip.hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.ennous-image-tooltip img {
+  display: block;
+  max-width: 300px;
+  max-height: 300px;
+  width: auto;
+  height: auto;
+  border-radius: 3px;
+}
+
+.ennous-image-tooltip-name {
+  margin-top: 4px;
+  color: var(--fg, #ccc);
+  font-size: 11px;
+  font-family: var(--font-family, sans-serif);
+  opacity: 0.75;
+  text-align: center;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Click-to-preview modal */
+.ennous-image-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+}
+
+.ennous-image-modal {
+  position: relative;
+  max-width: min(1200px, 90vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ennous-image-modal-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 85vh;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.ennous-image-modal-body img {
+  max-width: 100%;
+  max-height: 85vh;
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+.ennous-image-modal-name {
+  color: #fff;
+  font-size: 13px;
+  font-family: var(--font-family, sans-serif);
+  opacity: 0.75;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ennous-image-modal-close {
+  position: absolute;
+  top: -32px;
+  right: -4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.ennous-image-modal-close:hover {
+  background: rgba(255, 255, 255, 0.25);
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDisplayName</key>
+  <string>Jot</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>io.natelaffan.ennousjot</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>ennousjot</string>
+      </array>
+    </dict>
+  </array>
+  <key>LSApplicationQueriesSchemes</key>
+  <array>
+    <string>ennouswriter</string>
+  </array>
+  <!-- Status bar text follows the style, through the view controller. -->
+  <key>UIViewControllerBasedStatusBarAppearance</key>
+  <true/>
+  <!-- On iPad, an ordinary resizable window rather than full screen only. -->
+  <key>UIRequiresFullScreen</key>
+  <false/>
+</dict>
+</plist>

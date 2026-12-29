@@ -1,0 +1,13 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Ennous Jot",
+        "visible": true,
+        "transparent": true,
+        "dragDropEnabled": false
+      }
+    ]
+  }
+}

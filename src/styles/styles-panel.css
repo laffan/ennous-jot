@@ -1,0 +1,262 @@
+/* ===== The style editor (sidebar/style-editor-modal.js) =====
+   Three columns: the styles, as cards; the chosen one's form, in the
+   shared controls (ui.css); its live preview. In a narrow window the
+   preview is above the form, with a bar between them that drags. */
+.style-editor-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.35);
+}
+.style-editor-modal {
+  position: relative;
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  width: min(1200px, 94%);
+  height: min(780px, 90%);
+  overflow: hidden;
+  background: var(--ui-surface);
+  border-radius: var(--ui-radius-dialog);
+  box-shadow: var(--ui-shadow-dialog);
+}
+.style-editor-close.ui-icon-button { position: absolute; top: 12px; right: 12px; }
+
+/* ---- The styles (style-rail-cards.js) ----
+   A card each: the style in light and in dark, lorem ipsum in its font
+   and colours with its caret in the first line, clipped at the box. */
+.style-editor-rail { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 12px; border-right: 1px solid var(--ui-line); }
+.style-editor-rail-midnight:empty { display: none; }
+.style-editor-rail-list { display: grid; align-content: start; gap: 6px; flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.style-card { display: grid; gap: 4px; padding: 6px; border-radius: var(--ui-radius-float); cursor: pointer; }
+.style-card:hover { background: var(--ui-hover); }
+.style-card[aria-current="true"] { background: var(--ui-selected); }
+.style-card:focus-visible { outline-offset: -2px; }
+.style-card-name { overflow: hidden; padding: 0 2px; text-overflow: ellipsis; white-space: nowrap; }
+.style-card[aria-current="true"] .style-card-name { font-weight: 600; }
+.style-card-preview {
+  height: 50px;
+  overflow: hidden;
+  padding: 8px 10px;
+  border-radius: var(--ui-radius);
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+  font-size: 13px;
+  /* Long words break rather than run out sideways under the clip. */
+  overflow-wrap: anywhere;
+}
+/* A static caret: the preview shows the idle animation. */
+.style-card-caret { animation: none; }
+.style-editor-rail-add { display: flex; justify-content: center; gap: 4px; }
+.style-editor-rail-appearance .ui-segmented { display: flex; }
+.style-editor-rail-appearance .ui-segmented button { padding: 0; }
+.style-editor-rail-appearance svg { stroke: currentColor; }
+
+/* ---- The form (style-modal.js, style-form.js) ---- */
+.style-editor-pane { display: grid; grid-template-columns: 408px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.style-form { min-height: 0; overflow-y: auto; padding: 12px 20px 20px; }
+.style-form-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.style-form-head > .ui-title { flex: 1; min-width: 0; }
+.style-form-head > input { height: 28px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--ui-radius); background: none; }
+.style-form-head > input:is(:hover, :focus) { background: var(--ui-field); outline: none; }
+.style-form-head > input::placeholder { color: var(--ui-ink-2); opacity: 1; }
+.style-section { padding: 12px 0; }
+.style-section + .style-section { border-top: 1px solid var(--ui-line); }
+.style-section > .ui-label { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.style-section > .ui-label > span { flex: 1; }
+.style-menu-field { display: flex; align-items: center; gap: 4px; padding-right: 4px; text-align: left; }
+.style-menu-field > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.style-menu-field svg { width: 14px; height: 14px; color: var(--ui-ink-2); }
+
+/* What a style keeps for each appearance: a Light and a Dark column. */
+.style-table { display: grid; grid-template-columns: var(--ui-form-label, 96px) minmax(0, 1fr) minmax(0, 1fr); align-items: center; column-gap: 12px; }
+.style-table > * { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: var(--ui-row-height); }
+.style-table > .ui-help { min-height: 24px; }
+.style-table .ui-swatch { width: 28px; }
+.style-table code { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ui-ink-2); }
+.style-table .ui-icon-button { width: 20px; height: 20px; margin: 0 -8px 0 auto; }
+.style-table .ui-icon-button svg { width: 14px; height: 14px; }
+
+/* ---- Effects and Background layers (style-layer-ui.js) ---- */
+.style-layer { border-radius: var(--ui-radius); }
+.style-layer:has(> .style-layer-options) { margin: 2px -8px; padding: 0 8px; background: var(--ui-fill); }
+.style-layer-row { display: flex; align-items: center; gap: 4px; min-height: var(--ui-row-height); }
+.style-layer-row > .ui-slider { flex: 1.4; width: auto; margin-right: 4px; }
+.style-layer-row > .ui-icon-button { width: 24px; height: 24px; }
+.style-layer-row > .ui-icon-button svg { width: 16px; height: 16px; }
+.style-layer-grip { flex: none; margin-left: -4px; color: var(--ui-ink-3); cursor: grab; touch-action: none; }
+.style-layer-grip svg { width: 18px; height: 24px; }
+.style-layer-name { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 24px; padding: 0; border: 0; background: none; text-align: left; white-space: nowrap; }
+.style-layer-name span { overflow: hidden; text-overflow: ellipsis; }
+.style-layer-name i { flex: none; width: 22px; height: 16px; border-radius: 3px; background: center / cover; }
+.style-layer.is-off :is(.style-layer-name, .ui-slider) { opacity: 0.45; }
+.style-layer.dragging { background: var(--ui-selected); }
+.style-layer-options { --ui-form-label: 86px; padding: 0 0 8px 18px; }
+.style-image-preview { display: block; max-width: 100%; max-height: 120px; margin: 4px 0; border-radius: var(--ui-radius); }
+
+/* The gradient's colours, each a dot to drag. */
+.style-grad-pad {
+  position: relative;
+  aspect-ratio: 5 / 2;
+  margin: 4px 0;
+  overflow: hidden;
+  touch-action: none;
+  border-radius: var(--ui-radius);
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+.style-grad-node {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--node-color, #888);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.style-editor-modal .style-grad-node { cursor: grab; }
+.style-grad-node.selected { width: 18px; height: 18px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55); }
+
+/* ---- The preview (style-modal-preview.js) ---- */
+.style-preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 12px; background: var(--ui-fill); border-left: 1px solid var(--ui-line); }
+.style-preview > header { display: flex; align-items: center; gap: 12px; min-height: 28px; padding-right: 36px; }
+/* Full-width underline / highlight in the preview: the demo line
+   reaches out through the pane's side padding, as the editor's reaches
+   the scroller's edges. */
+.style-modal-preview.line-ind-full .preview-active-line {
+  margin-inline: -36px;
+  padding-inline: 36px;
+}
+.style-modal-preview {
+  flex: 1;
+  min-height: 0;
+  padding: 32px 36px;
+  overflow-y: auto;
+  border-radius: var(--ui-radius-float);
+  transition: background 0.15s, color 0.15s;
+  /* The layer hosts and effect slots (position: absolute; inset: 0) are
+     scoped to the pane rather than the window. `isolation` makes it both
+     a blend root and a backdrop root, so a previewed blend mode or
+     backdrop-filter samples the preview's own content. */
+  position: relative;
+  isolation: isolate;
+}
+
+.style-preview-content {
+  max-width: 480px;
+  /* Sit above the background-layers preview host (z-index 0). */
+  position: relative;
+  z-index: 1;
+}
+
+.style-preview-cursor-demo {
+  position: relative;
+  z-index: 1;
+}
+
+.style-preview-content .preview-h1 {
+  font-size: 1.8em;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 0.3em;
+}
+
+.style-preview-content .preview-h2 {
+  font-size: 1.5em;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 0.6em;
+  margin-bottom: 0.2em;
+}
+
+.style-preview-content .preview-h3 {
+  font-size: 1.3em;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 0.5em;
+  margin-bottom: 0.2em;
+}
+
+.style-preview-content .preview-bq {
+  border-left: 3px solid currentColor;
+  padding-left: 12px;
+  opacity: 0.7;
+  font-style: italic;
+  margin: 0.4em 0;
+}
+
+.style-preview-content .preview-blank {
+  height: 0.6em;
+}
+
+/* Cursor & selection demo line */
+.style-preview-cursor-demo {
+  margin-top: 0.8em;
+  position: relative;
+}
+
+.preview-cursor {
+  display: inline-block;
+  height: 1.15em;
+  vertical-align: text-bottom;
+  border-left: 2px solid currentColor;
+  /* CodeMirror's own rhythm (`steps(1) cm-blink 1.2s`), so the preview
+     blinks at the rate the editor does. */
+  animation: cursor-blink 1.2s steps(1) infinite;
+}
+
+/* The style's Idle Animation (style-modal-preview.js sets `data-idle`).
+   The pulse fades through `filter: opacity()` rather than `opacity`,
+   which the caret already carries inline (0.85 block, 0.7 underline);
+   the filter multiplies with it instead of overwriting it, the same way
+   the editor's pulse on `.cm-cursorLayer` (editor.css) multiplies with
+   the opacity on the `.cm-cursor` inside it. Same 20%–100% swell, same
+   2.4s period. */
+.preview-cursor[data-idle="pulse"] {
+  animation: preview-cursor-pulse 2.4s ease-in-out infinite;
+}
+.preview-cursor[data-idle="none"] {
+  animation: none;
+}
+
+/* Only toggle the "off" half — leaving 0%/100% undefined lets the caret's own
+   inline opacity (0.85 block, 0.7 underline, 1 system; see applyPreviewCursorMode)
+   govern the visible phase, so the preview matches the real editor cursor
+   instead of forcing every mode to full opacity. */
+@keyframes cursor-blink {
+  50% { opacity: 0; }
+}
+@keyframes preview-cursor-pulse {
+  0%, 100% { filter: opacity(1); }
+  50% { filter: opacity(0.2); }
+}
+
+.preview-selected {
+  border-radius: 2px;
+  padding: 1px 0;
+}
+
+.style-divider { display: none; }
+@media (max-width: 1000px) {
+  .style-editor-modal { grid-template-columns: 168px minmax(0, 1fr); width: 98%; }
+  .style-editor-pane { grid-template-columns: minmax(340px, 1.1fr) minmax(0, 1fr); }
+  .style-form { padding-inline: 14px; }
+}
+@media (max-width: 700px) {
+  .style-editor-modal { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); width: 96%; height: 94%; }
+  .style-editor-rail { position: relative; border-right: 0; border-bottom: 1px solid var(--ui-line); padding: 10px 10px 8px; }
+  .style-editor-rail-list { margin-right: 32px; }
+  .style-editor-rail-list { display: flex; overflow: auto hidden; }
+  .style-card { flex: 0 0 128px; }
+  .style-card-preview { height: 30px; padding: 5px 8px; font-size: 11px; }
+  .style-editor-rail-appearance { position: absolute; right: 10px; bottom: 11px; width: 160px; }
+  .style-editor-rail-add { min-height: 28px; align-items: center; justify-content: flex-start; }
+  .style-editor-pane { display: flex; flex-direction: column; }
+  .style-preview { order: -2; flex: 0 1 40%; border: 0; }
+  .style-preview > header { padding-right: 0; }
+  .style-modal-preview { padding: 20px 24px; }
+  .style-modal-preview.line-ind-full .preview-active-line { margin-inline: -24px; padding-inline: 24px; }
+  .style-divider { order: -1; display: block; flex: 0 0 9px; background: linear-gradient(var(--ui-ink-3), var(--ui-ink-3)) center / 40px 2px no-repeat; border-bottom: 1px solid var(--ui-line); cursor: row-resize; touch-action: none; }
+  .style-form { flex: 1; }
+}

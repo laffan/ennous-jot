@@ -1,0 +1,241 @@
+/* ===== Reset & Base ===== */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #1a1a1a;
+  --fg: #e0e0e0;
+  --cursor: #e0e0e0;
+  --sidebar-bg: rgba(30, 30, 30, 0.95);
+  --sidebar-fg: #888;
+  --sidebar-hover: #ccc;
+  --panel-bg: rgba(25, 25, 25, 0.98);
+  --panel-border: #333;
+  --accent: #666;
+  --private-box: #e0e0e0;
+  --font-family: 'Source Sans Pro', 'Helvetica Neue', 'Arial', sans-serif;
+  /* App-chrome font used by the files sidebar, command palette, outline
+     view, pane title bars, and stack spines. Deliberately separate from
+     --font-family so the active style's editor font doesn't bleed into
+     navigation chrome. */
+  --ui-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Outlines (nested checklists given a frame). Derived from the text
+     colour so the token tracks every theme and style — the border is
+     meant to be felt rather than read, hence the very low alpha. There
+     is no fill: an outline sits on the document's own background. */
+  --outline-border: color-mix(in srgb, var(--style-fg, var(--fg)) 9%, transparent);
+  --font-size: 20px;
+  --line-height: 1.5;
+  --padding: 50px;
+  --column-width: 800px;
+
+  /* iPadOS 26 reserves a ~30px full-width band at the top (its system
+     menu) and a ~30px band at the bottom-centre (the window grab handle,
+     only while the app is full screen). Floating chrome that would sit at
+     the very top/bottom edge folds these tokens into its offset so it
+     clears the zone. Zero everywhere except iPad (set on html.ios below). */
+  --ipad-safe-top: 0px;
+  --ipad-safe-bottom: 0px;
+
+  /* iOS 27's status bar blurs the top ~30px of the window, so anything
+     that carries information pinned to the top edge (word count, ratchet
+     timer, the find / Google link bars, toasts) starts below it.
+     `--top-chrome-inset` is the offset to add: the blur band or the
+     notch / status bar inset, whichever is taller. 0 off iOS, and 0 while
+     the status bar is hidden (`html.status-bar-hidden`, set by the pencil
+     plugin's ChromeControl) — no bar, no blur. */
+  --top-blur-inset: 0px;
+  --top-chrome-inset: max(var(--top-blur-inset), env(safe-area-inset-top, 0px));
+
+  /* ===== z-index scale =====
+   *
+   * Centralised so new modals don't pick a fresh "high enough" number
+   * each time. Layers stack from low to high; intermediate values
+   * (e.g. 95, 101, 250) are local-only and stay as literals.
+   *
+   *   --z-under-pane     chrome that has to clear the editor and the macOS
+   *                      drag strip (80) but give way to floating panes:
+   *                      the right-hand bars (#right-panel-overlay,
+   *                      #comments-panel), the notebook toolbar and shelf.
+   *                      The notebook's values are literals in the TS
+   *                      bundle (85–88) — keep them inside this band
+   *   --z-pane           floating reference panes above editor content
+   *   --z-clock          the wall clock — over panes and the macOS drag
+   *                      strip (80, which swallows clicks beneath it),
+   *                      and so over the right-hand bars too; under the
+   *                      file sidebar (#panel-overlay: 100)
+   *   --z-shelf          typewriter boundary line (the notebook shelf used
+   *                      to sit here, above panes)
+   *   --z-sidebar        left sidebar column + floating toggle
+   *   --z-sticky         sticky notes — above all content chrome
+   *                      (panes, shelf, sidebar), below overlays/modals
+   *   --z-overlay        transient inline overlays (find/replace, action sheets)
+   *   --z-zen           the Zen Focus overlay — covers every piece of
+   *                      app chrome, but sits under the popover and modal
+   *                      bands so the palette, Settings and the style
+   *                      editor (and anything the palette opens) come up
+   *                      over it rather than behind it
+   *   --z-over-zen       the wall clock and the timer ring while Zen is
+   *                      up — the two pieces of chrome a writer keeps in
+   *                      view inside it (still under Edge Lights)
+   *   --z-edge-lights    the Edge Lights overlay — click-through,
+   *                      over every piece of the app Zen included, under
+   *                      the palette and the modals (its own among them)
+   *   --z-todo           the To-do list (todo/) — over everything that is
+   *                      not a popover or a modal: Zen, Edge Lights,
+   *                      stickies, the sidebar. The palette that opens
+   *                      it, and the modals, still come up over it.
+   *   --z-popover        detached popovers (footnote, command palette, image preview)
+   *   --z-modal          full-screen modal backdrops + standard modals
+   *   --z-modal-content  modal content layer above its own backdrop
+   *   --z-dialog         a question (ui/dialog.js), over the sheet that asked it
+   *   --z-modal-top      "above all modals" — dropdowns that surface from
+   *                      inside a modal (style swatch dropdown, ratchet
+   *                      duration grid, sync conflict, zotero search)
+   *   --z-modal-topmost  a hair above --z-modal-top for footnote popovers
+   *                      that need to clear an open style modal
+   *   --z-courier        the Courier quick-send sheet — reachable from
+   *                      every context, Zen included, so it clears the
+   *                      whole modal band
+   *   --z-write-now      the fade Write Now runs its steps behind — over
+   *                      everything those steps open, Zen included
+   *   --z-drag-ghost     drag preview that must escape every stacking
+   *                      context (text drag chip from sidebar to editor)
+   *   --z-night-vision   Night Vision's two click-through layers (grey,
+   *   --z-night-vision-red  then red over it) — over everything, the drag
+   *                      ghost included, so nothing on screen escapes them
+   *                      (src/night-vision/)
+   */
+  --z-under-pane: 85;
+  --z-pane: 90;
+  --z-clock: 95;
+  --z-shelf: 150;
+  --z-sidebar: 200;
+  --z-sticky: 250;
+  --z-overlay: 300;
+  --z-zen: 390;
+  --z-over-zen: 392;
+  --z-edge-lights: 395;
+  --z-todo: 398;
+  --z-popover: 400;
+  --z-modal: 500;
+  --z-modal-content: 510;
+  --z-dialog: 600;
+  --z-modal-top: 9999;
+  --z-modal-topmost: 10001;
+  --z-courier: 10010;
+  --z-write-now: 10020;
+  --z-drag-ghost: 2147483645;
+  --z-night-vision: 2147483646;
+  --z-night-vision-red: 2147483647;
+}
+
+/* Light theme */
+[data-theme="light"] {
+  --bg: #fafafa;
+  --fg: #1a1a1a;
+  --cursor: #1a1a1a;
+  --sidebar-bg: rgba(245, 245, 245, 0.95);
+  --sidebar-fg: #888;
+  --sidebar-hover: #333;
+  --panel-bg: rgba(250, 250, 250, 0.98);
+  --panel-border: #ddd;
+  --accent: #999;
+  --private-box: #1a1a1a;
+}
+
+/* Sepia theme */
+[data-theme="sepia"] {
+  --bg: #f4ecd8;
+  --fg: #3e3225;
+  --cursor: #3e3225;
+  --sidebar-bg: rgba(235, 225, 205, 0.95);
+  --sidebar-fg: #8a7a65;
+  --sidebar-hover: #3e3225;
+  --panel-bg: rgba(240, 230, 210, 0.98);
+  --panel-border: #c5b99b;
+  --accent: #8a7a65;
+  --private-box: #3e3225;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Desktop windows are opaque (no macOS private API), so the page paints
+     its own ground; anything left unpainted would show the web view's
+     default white. iOS repaints the same way below, once main.js has
+     tagged <html>. */
+  background: var(--theme-bg, var(--bg));
+  font-family: var(--font-family);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Modals are app chrome, never editor surface — always paint them in
+   the UI font (system-ui stack) so the active style's editor font
+   doesn't bleed into Versions, Edit Styles, Export, Settings, etc.
+   Substring matches every existing modal root and its child elements.
+   The `body` prefix bumps specificity to (0,1,1) so per-modal
+   `.foo-modal { font-family: inherit }` rules in later-loading CSS
+   files no longer win on source-order alone. */
+body [class*="modal"] {
+  font-family: var(--ui-font-family);
+}
+
+/* iPad: a drag (incl. space+drag pan) on app chrome would otherwise begin
+   a body-level text selection. Disable selection by default and re-enable
+   it on the editor surfaces and form fields where it's actually wanted. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#editor-container .cm-content,
+.floating-pane .cm-content,
+input,
+textarea,
+[contenteditable="true"],
+.tree-rename-input {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* iOS: fill html bg to prevent black bars behind the webview. The editor and
+   notebook canvas intentionally extend edge-to-edge; only floating UI
+   (toolbar, shelf, status bar) pulls itself in using env(safe-area-inset-*)
+   so its controls don't sit under the notch or home indicator. */
+html.ios, html.ios body {
+  background: var(--theme-bg, var(--bg));
+  /* Prevent unintended zoom when returning from another app */
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* iPadOS 26 system safe zones (see token docs in :root). Scoped away from
+   phones, which run iOS and handle the notch/home-indicator through
+   env(safe-area-inset-*) rather than iPadOS's menu/grab-handle bands. */
+html.ios {
+  --top-blur-inset: 30px;
+}
+
+html.ios.status-bar-hidden {
+  --top-blur-inset: 0px;
+}
+
+html.ios:not(.phone) {
+  --ipad-safe-top: 30px;
+  --ipad-safe-bottom: 30px;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
