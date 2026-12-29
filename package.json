@@ -12,6 +12,7 @@
     "ios:setup": "node scripts/ios-setup.mjs",
     "ios:open": "tauri ios build --open",
     "deploy:ios": "node scripts/deploy-ios.mjs",
+    "deploy:iphone": "node scripts/deploy-ios.mjs --family iPhone",
     "deploy:ipad": "node scripts/deploy-ipad.mjs --sync-icons",
     "typecheck": "tsc",
     "carry": "node scripts/carry.mjs pull",

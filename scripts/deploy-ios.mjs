@@ -3,6 +3,7 @@
  * Build Jot and install it on an iPhone or iPad, over Wi-Fi or a cable:
  *
  *   npm run deploy:ios                      the only device there is
+ *   npm run deploy:iphone                   the only iPhone (--family iPhone)
  *   npm run deploy:ios -- --device "Name"   by name or UDID, or all of them
  *   npm run deploy:ios -- --device all
  *   npm run deploy:ios -- --ipa path.ipa    one that is built already
@@ -49,7 +50,9 @@ function checkScene(app) {
   }
 }
 
-function deploy({ device, ipa }, dir) {
+function deploy({ device, family, ipa }, dir) {
+  const families = ["iPhone", "iPad"].filter((f) => !family || f.toLowerCase() === family.toLowerCase());
+  if (!families.length) throw new Error("--family is iPhone or iPad.");
   // The result goes to a file: Xcode's progress would be mixed into it.
   const devicectl = (args, timeout = 20) => {
     const out = join(dir, "result.json");
@@ -64,7 +67,7 @@ function deploy({ device, ipa }, dir) {
     const hw = d.properties?.hardware ?? d.hardwareProperties;
     const link = d.properties?.connection ?? d.connectionProperties;
     const name = d.properties?.state?.name ?? d.deviceProperties?.name;
-    if (!["iPhone", "iPad"].includes(hw?.productFamily ?? hw?.deviceType) || !hw.udid) continue;
+    if (!families.includes(hw?.productFamily ?? hw?.deviceType) || !hw.udid) continue;
     if ((hw.fidelity ?? hw.reality) !== "physical" || link?.pairingState !== "paired") continue;
     if ((link.state ?? link.tunnelState) === "unavailable") continue;
     found.push({ name: name || hw.productFamily, udid: hw.udid, id: d.identifier });
@@ -72,7 +75,7 @@ function deploy({ device, ipa }, dir) {
   const is = (d) => [d.name, d.udid, d.id].some((v) => v?.toLowerCase() === device.toLowerCase());
   const chosen = !device || device === "all" ? found : found.filter(is);
   const list = found.map((d) => `  ${d.name}  --device ${d.udid}`).join("\n");
-  if (!chosen.length) throw new Error(`No paired iPhone or iPad${device ? ` called "${device}"` : ""} can be reached. Unlock it, and check Xcode → Window → Devices.\n${list}`);
+  if (!chosen.length) throw new Error(`No paired ${families.join(" or ")}${device ? ` called "${device}"` : ""} can be reached. Unlock it, and check Xcode → Window → Devices.\n${list}`);
   if (!device && chosen.length > 1) throw new Error(`There is more than one device. Choose with --device, or --device all.\n${list}`);
 
   const from = resolve(ipa ?? build());
@@ -89,7 +92,7 @@ function deploy({ device, ipa }, dir) {
 
 const dir = mkdtempSync(join(tmpdir(), "jot-"));
 try {
-  const { values } = parseArgs({ options: { device: { type: "string" }, ipa: { type: "string" } } });
+  const { values } = parseArgs({ options: { device: { type: "string" }, family: { type: "string" }, ipa: { type: "string" } } });
   deploy(values, dir);
 } catch (e) {
   console.error(`✗ ${e.message}`);
