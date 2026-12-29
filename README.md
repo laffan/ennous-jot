@@ -35,7 +35,7 @@ npm install
 npm run tauri dev      # on a Mac
 ```
 
-`npm run dev` alone runs the page in a browser at `localhost:5183`, with a library in the browser's storage and pretend desks to send to. It is enough to try everything but iCloud, and in Safari on a phone it shows the phone layout.
+`npm run dev` alone runs the page in a browser at `localhost:5183`, with a library in the browser's storage and pretend desks to send to. It is enough to try everything but iCloud. `npm run dev -- --host` prints an address to open in Safari on an iPhone or iPad on the same network.
 
 ### Once, for iCloud
 
