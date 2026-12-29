@@ -15,10 +15,10 @@ export function createDefaults({ phone = false } = {}) {
   return {
     // Jot's own
     onOpen: "new",               // "new" | "last" | "inbox"
-    newAfterMinutes: 0,          // away this long before `onOpen` applies again
+    newAfterMinutes: 1,          // away this long before it applies again; -1 only at launch
     afterSend: "archive",        // "archive" | "trash" | "keep"
     lastDesk: null,              // the desk sent to last, first in the list
-    sidebarOpen: false,
+    sidebarOpen: !phone,
     sidebarWidth: 280,
     lastItemId: null,
     toolbarPosition: null,
@@ -96,8 +96,8 @@ export function createDefaults({ phone = false } = {}) {
     notebookBrush: null,
     notebookHighlighter: null,
 
-    // Another letter than Ennous's ⇧⌘H, so both can be running.
-    shortcutOpenEditor: "CmdOrCtrl+Shift+J",
+    // Works in every app, so on keys few of them use.
+    shortcutOpenEditor: "Ctrl+Shift+J",
     shortcutNewFile: "Cmd+N",
     shortcutNewNotebook: "Ctrl+N",
     shortcutToggleSidebar: "CmdOrCtrl+\\",

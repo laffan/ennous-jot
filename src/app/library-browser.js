@@ -35,6 +35,10 @@ export function createBrowserLibrary(storage = localStorage) {
       return { icloud: "unsupported", root: "this browser", items: list(), ...db.stores };
     },
     list: async () => list(),
+    async search(query) {
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      return Object.values(load().items).filter((r) => words.every((w) => `${r.title} ${r.content}`.toLowerCase().includes(w))).map((r) => r.id);
+    },
     async read(id) { const r = row(load(), id); return { item: describe(r), content: r.content, hash: hash(r.content) }; },
     async create(kind, place, title, content) {
       const db = load();

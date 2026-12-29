@@ -1,0 +1,193 @@
+/* Jot's page: a list, the text, and three buttons. Everything in ink, on
+   the style's own background; a hairline between the list and the page is
+   the only line there is. */
+
+:root {
+  --page-height: 100%;
+  --page-top: 0px;
+  --doc-column-width: 720px;
+  --gutter: 28px;
+  --bar-height: 44px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.ios { --top-blur-inset: 0px; }
+
+#app {
+  position: fixed;
+  top: var(--page-top);
+  left: 0;
+  right: 0;
+  height: var(--page-height);
+  display: flex;
+  background: var(--theme-bg, var(--bg));
+}
+
+/* ---- The page ---- */
+
+#page { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#editor-container { position: relative; flex: 1; min-height: 0; }
+#editor-container .cm-editor { height: 100%; background: none; outline: none; }
+#editor-container .cm-scroller {
+  padding-inline: max(var(--gutter), calc((100% - var(--doc-column-width)) / 2));
+  padding-block: 0;
+  overscroll-behavior: contain;
+}
+#editor-container .cm-content { padding-top: calc(var(--bar-height) + var(--safe-top) + 24px); }
+.typewriter-mode #editor-container .cm-content { padding-top: 0; }
+body.notebook-mode #editor-container, #notebook-container.hidden { display: none; }
+#notebook-container { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+
+#drag-region { position: absolute; inset: 0 0 auto; height: 28px; z-index: 80; }
+html:not(.mac) #drag-region { display: none; }
+
+#trash-note {
+  position: absolute; left: 50%; top: calc(var(--safe-top) + 8px); z-index: 90;
+  transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  padding: 0 4px 0 12px; min-height: 36px; border-radius: 18px; background: var(--ui-field); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  white-space: nowrap;
+}
+
+/* ---- The buttons ---- */
+
+#bar {
+  position: absolute; inset: 0 0 auto; z-index: 90;
+  display: flex; align-items: center; gap: 2px;
+  height: var(--bar-height); margin-top: var(--safe-top); padding: 0 8px;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+#bar > button { pointer-events: auto; opacity: 0.6; }
+#bar > button:hover { opacity: 1; }
+.jot-bar-space { flex: 1; align-self: stretch; }
+/* Clear of the window's own three. */
+html.mac #app:not(.sidebar-open) #bar { padding-left: 78px; }
+html.mac .fullscreen-mode:not(.sidebar-open) #bar { padding-left: 8px; }
+body.is-typing #bar { opacity: 0; }
+@media (pointer: coarse) {
+  #bar .ui-icon-button { width: 44px; height: 44px; }
+  #bar .ui-icon-button svg { width: 22px; height: 22px; }
+  body.is-typing #bar { opacity: 0.35; }
+}
+
+#keyboard-bar { display: none; }
+
+/* ---- The list ---- */
+
+#sidebar {
+  flex: none; width: 0; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--theme-bg, var(--bg));
+  visibility: hidden;
+}
+.sidebar-open > #sidebar { width: var(--sidebar-width, 280px); visibility: visible; box-shadow: inset -1px 0 var(--ui-line); }
+#sidebar-edge { display: none; position: relative; z-index: 91; flex: none; width: 9px; margin: 0 -5px 0 -4px; cursor: col-resize; touch-action: none; }
+.sidebar-open > #sidebar-edge { display: block; }
+#shade { display: none; }
+
+.jot-side-head { flex: none; display: grid; gap: 8px; padding: calc(var(--safe-top) + 10px) 12px 8px; }
+html.mac .jot-side-head { padding-top: 38px; }
+.jot-search { position: relative; }
+.jot-search > input { height: 30px; padding: 0 30px 0 10px; }
+.jot-search-clear { position: absolute; right: 1px; top: 1px; visibility: hidden; }
+.jot-search.has-text .jot-search-clear { visibility: visible; }
+.jot-side-head .ui-segmented { display: flex; }
+.jot-side-head .ui-segmented > button { flex: 1; }
+.is-searching .jot-side-head .ui-segmented { opacity: 0.45; }
+
+.jot-list { flex: 1; min-height: 0; position: relative; overflow: hidden auto; padding: 0 8px 12px; overscroll-behavior: contain; outline: none; }
+.jot-list-label { padding: 8px 8px 4px; }
+.jot-list-empty { padding: 24px 8px; text-align: center; text-wrap: balance; }
+.jot-row {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px;
+  padding: 8px; border-radius: var(--ui-radius); cursor: default; background: var(--theme-bg, var(--bg));
+  content-visibility: auto; contain-intrinsic-height: auto 52px;
+}
+/* The fills are laid over the page's colour, so a swiped row covers what
+   is under it. */
+.jot-row::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+@media (hover: hover) { .jot-row:hover::before { background: var(--ui-hover); } }
+.jot-row[aria-current="true"]::before { background: var(--ui-selected); }
+.jot-row:focus-visible { outline-offset: -2px; }
+.jot-row-title { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.jot-row-title > b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.jot-row-title > svg { width: 15px; height: 15px; color: var(--ui-ink-2); }
+.jot-row > time { font-size: 11px; color: var(--ui-ink-2); font-variant-numeric: tabular-nums; }
+.jot-row-line { grid-column: 1 / -1; min-height: 1.4em; overflow: hidden; font-size: 12px; color: var(--ui-ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.jot-row-under {
+  position: absolute; left: 8px; right: 8px; display: flex; align-items: center; gap: 8px; padding: 0 18px;
+  border-radius: var(--ui-radius); background: var(--ui-field); color: var(--ui-ink-2); font-weight: 600;
+}
+.jot-row-under[data-dir="left"] { justify-content: flex-end; }
+.jot-row-under svg { width: 20px; height: 20px; }
+.jot-row-under.is-far { background: var(--ui-ink); color: var(--bg); }
+.jot-row-under.is-far.is-danger { background: var(--ui-danger, #c4262e); color: var(--ui-on-danger, #fff); }
+.jot-empty-trash { display: block; margin: 12px auto 0; }
+
+.jot-side-foot { flex: none; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px var(--safe-bottom); }
+/* Beside the page, the page's own button is in sight. */
+html:not(.narrow) .jot-side-foot > [data-do="new-doc"] { display: none; }
+.jot-side-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+
+/* ---- The palette ---- */
+
+.jot-palette-back { position: fixed; inset: 0; z-index: var(--z-popover); display: flex; align-items: flex-start; justify-content: center; padding: min(16vh, 140px) 16px 16px; background: rgb(0 0 0 / .18); }
+.jot-palette { display: flex; flex-direction: column; gap: 6px; width: min(440px, 100%); max-height: min(60vh, 520px); padding: 8px; }
+.jot-palette-head { flex: none; display: flex; align-items: center; gap: 4px; }
+.jot-palette-head > input { height: 34px; font-size: 14px; }
+.jot-palette-list { overflow-y: auto; overscroll-behavior: contain; }
+.jot-palette-list kbd { font: 12px/1 system-ui, sans-serif; color: var(--ui-ink-2); letter-spacing: 0.04em; }
+.jot-palette-list > button:hover:not([aria-current="true"]) { background: none; }
+.jot-palette-list > button:disabled { white-space: normal; text-align: left; }
+
+/* ---- What just happened ---- */
+
+.jot-toast {
+  position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom)); z-index: var(--z-modal-topmost);
+  transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+  width: max-content; max-width: calc(100vw - 32px); min-height: 40px; padding: 8px 16px; border-radius: 20px;
+  animation: jot-toast-in 180ms ease-out;
+}
+.jot-toast.is-leaving { opacity: 0; transition: opacity 180ms; }
+.jot-toast > button { flex: none; margin: -8px -12px -8px 0; padding: 8px 12px; border: 0; background: none; font-weight: 600; }
+.jot-toast.is-error > span { color: var(--ui-danger, #c4262e); }
+@keyframes jot-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* ---- Settings ---- */
+
+.jot-settings { --ui-dialog-height: 620px; }
+.jot-settings [data-tabs] { margin-left: auto; }
+.jot-settings-page { height: 100%; overflow-y: auto; margin-right: -12px; padding: 0 12px 12px 0; }
+.jot-settings-page > .ui-section:first-child { margin-top: 8px; }
+.jot-settings-page .ui-row + .ui-row { border-top: 1px solid var(--ui-line); }
+.jot-settings-page .ui-row > .ui-row-control > select { min-width: 120px; }
+.jot-settings-page .ui-row > .ui-help { grid-column: 1 / -1; }
+.jot-settings-page .ui-row.is-form { --ui-form-label: 180px; }
+.jot-settings-page .shortcut-search { top: 0; background: var(--ui-surface); }
+.jot-settings-page.is-styles { display: flex; flex-direction: column; overflow: hidden; }
+.jot-style-cards { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; overscroll-behavior: contain; }
+.jot-style-cards .style-card { flex: 0 0 148px; }
+/* The half you are in. */
+[data-theme="dark"] .jot-style-cards .is-light, [data-theme="light"] .jot-style-cards .is-dark { display: none; }
+.jot-style-tools { flex: none; display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--ui-line); padding-top: 8px; }
+.jot-style-tools > .ui-label { flex: 1; font-size: 15px; }
+.jot-style-form { flex: 1; padding: 0 0 12px; }
+
+/* Zen's way out where there is no Escape. */
+.zen-touch-exit { display: none; position: absolute; top: calc(var(--safe-top) + 8px); right: 12px; z-index: 5; width: 44px; height: 44px; opacity: 0.5; color: inherit; background: none; border: 0; }
+@media (pointer: coarse) { .zen-touch-exit { display: grid; place-items: center; } }
+.zen-touch-exit svg { width: 22px; height: 22px; }
+
+/* A finger's room. */
+@media (pointer: coarse) {
+  .jot-row { padding: 11px 8px; }
+  .jot-search > input { height: 36px; font-size: 16px; }
+  .jot-search-clear { width: 34px; height: 34px; }
+  .jot-side-foot .ui-icon-button { width: 44px; height: 44px; }
+  .jot-side-foot .ui-icon-button svg { width: 22px; height: 22px; }
+  .jot-palette-head > input { height: 40px; font-size: 16px; }
+  .jot-palette-list.ui-list > button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jot-toast { animation: none; }
+}

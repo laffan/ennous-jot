@@ -1,0 +1,76 @@
+/* A narrow page (an iPhone, or an iPad or Mac window as narrow): the list
+   slides over the page, the buttons are at the foot, where a thumb is, and
+   what asks something comes up from there too. */
+
+html.narrow { --gutter: 20px; --bar-height: 52px; }
+html.phone .ui { font-size: 15px; }
+html.phone .ui-help { font-size: 13px; }
+html.phone .ui-row { --ui-row-height: 48px; }
+
+html.narrow #sidebar {
+  position: absolute; inset: 0 auto 0 0; z-index: var(--z-sidebar);
+  width: min(86vw, 380px); visibility: hidden;
+  transform: translateX(-100%);
+  transition: transform 260ms cubic-bezier(.2, .8, .2, 1), visibility 0s 260ms;
+}
+html.narrow .sidebar-open > #sidebar { width: min(86vw, 380px); visibility: visible; transform: none; transition-delay: 0s; box-shadow: none; }
+html.narrow .is-dragging > #sidebar { visibility: visible; transition: none; }
+html.narrow #sidebar-edge { display: none; }
+html.narrow #shade { display: block; position: absolute; inset: 0; z-index: calc(var(--z-sidebar) - 1); background: rgb(0 0 0 / .28); opacity: 0; pointer-events: none; transition: opacity 260ms; }
+html.narrow .sidebar-open > #shade { opacity: 1; pointer-events: auto; }
+html.narrow .is-dragging > #shade { transition: none; }
+
+/* The buttons, and the text's end clear of them. */
+html.narrow #bar { inset: auto 0 0; height: calc(var(--bar-height) + var(--safe-bottom)); margin: 0; padding: 0 10px var(--safe-bottom); }
+html.narrow #bar .ui-icon-button { width: 48px; height: 48px; opacity: 0.75; }
+html.narrow #bar .ui-icon-button svg { width: 24px; height: 24px; }
+html.narrow #bar { background: linear-gradient(to top, var(--theme-bg, var(--bg)) 55%, transparent); }
+html.narrow body.is-typing #bar { opacity: 1; }
+html.narrow #editor-container .cm-content { padding-top: calc(var(--safe-top) + 20px); }
+html.narrow.mac #editor-container .cm-content { padding-top: 40px; }
+html.narrow.mac #app:not(.sidebar-open) #bar { padding-left: 10px; }
+
+/* With the keyboard up its strip takes their place. */
+html.keyboard-up #bar { display: none; }
+html.keyboard-up:not(.narrow) #bar { display: flex; }
+html.keyboard-up body:not(.notebook-mode) #keyboard-bar {
+  flex: none; display: flex; align-items: center; height: 46px;
+  box-shadow: 0 -1px var(--ui-line); background: var(--theme-bg, var(--bg)); z-index: 90;
+}
+.jot-keys { flex: 1; min-width: 0; display: flex; overflow-x: auto; padding: 0 4px; scrollbar-width: none; }
+.jot-keys::-webkit-scrollbar { display: none; }
+#keyboard-bar .ui-icon-button { width: 44px; height: 46px; color: var(--ui-ink); }
+#keyboard-bar .ui-icon-button svg { width: 21px; height: 21px; }
+.jot-keys-hide { flex: none; box-shadow: -1px 0 var(--ui-line); border-radius: 0; }
+
+/* The list's rows, two lines of words to each. */
+html.phone .jot-row > time { font-size: 13px; }
+html.phone .jot-row-line { font-size: 14px; }
+html.phone .jot-side-head { padding-inline: 14px; }
+html.phone .jot-side-head .ui-segmented > button { height: 36px; }
+
+/* From the foot of the page. */
+html.narrow .jot-palette-back { align-items: flex-end; padding: 0; top: var(--page-top); bottom: auto; height: var(--page-height); }
+html.narrow .jot-palette { width: 100%; max-height: min(78%, 640px); padding: 10px 10px calc(10px + var(--safe-bottom)); border-radius: 16px 16px 0 0; animation: jot-sheet-up 240ms cubic-bezier(.2, .8, .2, 1); }
+html.narrow.keyboard-up .jot-palette { max-height: 100%; padding-bottom: 10px; }
+html.narrow .jot-palette-list.ui-list > button { min-height: 48px; }
+html.narrow .ui-modal { padding: 0; place-items: end stretch; top: var(--page-top); bottom: auto; height: var(--page-height); }
+html.narrow .ui-modal > .ui-dialog { width: 100%; max-height: calc(100% - var(--safe-top) - 8px); padding: 18px 18px calc(18px + var(--safe-bottom)); border-radius: 16px 16px 0 0; animation: jot-sheet-up 240ms cubic-bezier(.2, .8, .2, 1); }
+html.narrow.keyboard-up .ui-modal > .ui-dialog { padding-bottom: 18px; }
+html.narrow .ui-dialog-foot .ui-button { flex: 1; height: 46px; }
+@keyframes jot-sheet-up { from { transform: translateY(100%); } }
+
+html.narrow .jot-settings { height: min(78%, 640px) !important; }
+/* Styles are chosen by what they do to the page above. */
+html.narrow .jot-settings:has(.is-styles) { height: 56% !important; }
+html.narrow .jot-settings .ui-dialog-head { flex-wrap: wrap; gap: 8px; }
+html.narrow .jot-settings [data-tabs] { order: 3; width: 100%; display: flex; }
+html.narrow .jot-settings [data-tabs] > button { flex: 1 1 0; min-width: 0; padding: 0 4px; }
+html.narrow .jot-settings-page .ui-row.is-form { --ui-form-label: 40%; }
+html.narrow .jot-toast { bottom: calc(var(--bar-height) + var(--safe-bottom) + 12px); }
+html.narrow.keyboard-up .jot-toast { bottom: auto; top: calc(var(--page-top) + var(--safe-top) + 12px); }
+
+@media (prefers-reduced-motion: reduce) {
+  html.narrow #sidebar, html.narrow #shade { transition: none; }
+  html.narrow .jot-palette, html.narrow .ui-modal > .ui-dialog { animation: none; }
+}

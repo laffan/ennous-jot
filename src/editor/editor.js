@@ -151,7 +151,7 @@ export function createEditor(container, state, onEdit) {
   const editor = {
     view,
     /** The text, without the blank lines Typewriter adds to scroll on. */
-    text() {
+    getContent() {
       const text = view.state.doc.toString();
       return state.typewriterMode ? stripTypewriterRunwayText(text) : text;
     },

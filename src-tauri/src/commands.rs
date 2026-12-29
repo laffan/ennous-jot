@@ -66,6 +66,11 @@ pub async fn library_list(app: AppHandle) -> Res<Vec<Item>> {
 }
 
 #[tauri::command]
+pub async fn library_search(app: AppHandle, query: String) -> Res<Vec<String>> {
+    library(app, move |l| Ok(l.search(&query))).await
+}
+
+#[tauri::command]
 pub async fn item_read(app: AppHandle, id: String) -> Res<Content> {
     library(app, move |l| l.read(&id)).await
 }

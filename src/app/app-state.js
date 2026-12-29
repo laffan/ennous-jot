@@ -14,6 +14,8 @@ const keep = (key, value) => {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.warn("[settings]", e); }
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** What is kept is a copy: the editors change the objects they are given. */
+const copy = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
 export function createState({ builtInStyles = [], save = async () => {} } = {}) {
   const defaults = createDefaults({ phone: isPhone() });
@@ -26,7 +28,7 @@ export function createState({ builtInStyles = [], save = async () => {} } = {}) 
   function allStyles() {
     const mine = Object.values(savedStyles).filter((s) => s && !s.hidden).sort((a, b) => (a.order || 0) - (b.order || 0));
     const taken = new Set(Object.keys(savedStyles));
-    return [...builtInStyles.filter((s) => !taken.has(s.id)), ...mine];
+    return copy([...builtInStyles.filter((s) => !taken.has(s.id)), ...mine]);
   }
 
   const state = {
@@ -40,7 +42,8 @@ export function createState({ builtInStyles = [], save = async () => {} } = {}) 
     runtime: {},
 
     typewriterMode: !!(device.typewriterMode ?? defaults.typewriterMode),
-    typewriterPosition: 0.45,
+    // On a phone the keyboard has the lower half.
+    typewriterPosition: isPhone() ? 0.3 : 0.45,
     focusMode: false,
     zenFocus: false,
     privateMode: false,
@@ -76,10 +79,13 @@ export function createState({ builtInStyles = [], save = async () => {} } = {}) 
         } else if (DEVICE.has(key)) {
           device[key] = value;
           state.settings[key] = value;
-        } else if (!same(state.settings[key], value) || !(key in synced)) {
+        } else {
+          // Against what is kept, not what is showing: a slider has shown
+          // its value already by the time it is asked to keep it.
           state.settings[key] = value;
-          synced[key] = value;
-          forStore[key] = value;
+          if (same(key in synced ? synced[key] : defaults[key], value)) continue;
+          synced[key] = copy(value);
+          forStore[key] = copy(value);
         }
       }
       if (Object.keys(forStyles).length) {
@@ -150,11 +156,11 @@ export function createState({ builtInStyles = [], save = async () => {} } = {}) 
     next.forEach((style, i) => {
       const was = savedStyles[style.id] || builtIn.get(style.id);
       if (!was || !same({ ...was, order: 0 }, { ...style, order: 0 })) {
-        patch[style.id] = { ...style, order: style.order ?? was?.order ?? Date.now() + i };
+        patch[style.id] = copy({ ...style, order: style.order ?? was?.order ?? Date.now() + i });
       }
     });
     const left = new Set(next.map((s) => s.id));
-    for (const style of state.settings.styles || []) {
+    for (const style of allStyles()) {
       if (!left.has(style.id)) patch[style.id] = builtIn.has(style.id) ? { id: style.id, hidden: true } : null;
     }
     return patch;

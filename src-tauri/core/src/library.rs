@@ -224,6 +224,25 @@ impl Library {
         items
     }
 
+    /// The items with every word of `query` in them, whatever its case.
+    /// What is still in iCloud can't be looked into.
+    pub fn search(&self, query: &str) -> Vec<String> {
+        let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+        if words.is_empty() {
+            return Vec::new();
+        }
+        let has_all = |e: &Entry| {
+            let Ok((content, _)) = read_file(e) else { return false };
+            let text = match e.kind {
+                Kind::Doc => content,
+                Kind::Notebook => format!("{} {}", e.named, titles::all_words(&content)),
+            };
+            let text = text.to_lowercase();
+            words.iter().all(|w| text.contains(w))
+        };
+        self.entries().into_iter().filter(|e| e.here && has_all(e)).map(|e| e.id).collect()
+    }
+
     pub fn read(&mut self, id: &str) -> Res<Content> {
         let e = self.find(id).ok_or("That item isn't here any more.")?;
         if !e.here {

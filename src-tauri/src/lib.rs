@@ -43,6 +43,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::library_open,
             commands::library_list,
+            commands::library_search,
             commands::item_read,
             commands::item_create,
             commands::item_write,

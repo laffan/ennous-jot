@@ -12,6 +12,7 @@ async function invoke(command, args) {
 const native = {
   open: () => invoke("library_open"),
   list: () => invoke("library_list"),
+  search: (query) => invoke("library_search", { query }),
   read: (id) => invoke("item_read", { id }),
   create: (kind, place, title, content) => invoke("item_create", { kind, place, title, content }),
   write: (id, content, base) => invoke("item_write", { id, content, base }),

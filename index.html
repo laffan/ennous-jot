@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Ennous Jot</title>
+  <!-- The page's own colours, before any stylesheet is in. -->
+  <style>
+    html { background: #fff; }
+    @media (prefers-color-scheme: dark) { html { background: #2d2f3f; } }
+  </style>
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar" class="ui" aria-label="Items"></aside>
+    <div id="sidebar-edge"></div>
+    <main id="page">
+      <div id="drag-region" data-tauri-drag-region></div>
+      <div id="trash-note" class="ui" hidden></div>
+      <div id="editor-container"></div>
+      <div id="notebook-container" class="hidden"></div>
+      <nav id="bar" class="ui" aria-label="Jot"></nav>
+      <div id="keyboard-bar" class="ui"></div>
+    </main>
+    <div id="shade"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

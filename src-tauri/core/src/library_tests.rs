@@ -139,3 +139,18 @@ fn a_losing_version_becomes_an_item_once() {
     items.sort_by_key(|i| i.title.clone());
     assert_eq!(items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["mine", "theirs"]);
 }
+
+#[test]
+fn search_reads_past_the_title() {
+    let (_d, mut lib) = fresh();
+    let a = doc(&mut lib, "Shopping\n\nmilk, EGGS and bread");
+    doc(&mut lib, "Something else");
+    let n = lib.create(Kind::Notebook, Place::Archive, "Map", r#"{"shapes":[{"type":"text","text":"eggs here"}]}"#).unwrap();
+    let mut found = lib.search("eggs");
+    found.sort();
+    let mut want = vec![a.item.id.clone(), n.item.id];
+    want.sort();
+    assert_eq!(found, want);
+    assert_eq!(lib.search("bread milk"), [a.item.id]);
+    assert!(lib.search("  ").is_empty());
+}

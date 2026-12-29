@@ -95,6 +95,14 @@ pub fn of_notebook(data_json: &str) -> String {
     clip(&words.join(" · "), 160)
 }
 
+/// Everything written on a canvas, to search in.
+pub fn all_words(data_json: &str) -> String {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(data_json) else { return String::new() };
+    let shapes = v.get("shapes").or(Some(&v)).and_then(|s| s.as_array());
+    let texts: Vec<&str> = shapes.into_iter().flatten().filter_map(|s| s.get("text")?.as_str()).collect();
+    texts.join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
