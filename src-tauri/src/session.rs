@@ -164,6 +164,17 @@ impl Session {
         Ok(mirror::standing(&self.library_at(self.cloud().ok_or(NO_CLOUD)?)))
     }
 
+    /// `with`, for someone who may be here before the page is: a shortcut
+    /// can run with no window. A library that is open stays where it is.
+    #[cfg(target_os = "ios")]
+    pub fn with_or_open<T>(&self, ask: impl FnOnce(&mut Library) -> Result<T, String>) -> Result<T, String> {
+        let closed = self.library.lock().unwrap_or_else(|p| p.into_inner()).is_none();
+        if closed {
+            self.open();
+        }
+        self.with(ask)
+    }
+
     pub fn with<T>(&self, ask: impl FnOnce(&mut Library) -> Result<T, String>) -> Result<T, String> {
         let mut library = self.library.lock().unwrap_or_else(|p| p.into_inner());
         ask(library.as_mut().ok_or("The library isn't open yet.")?)

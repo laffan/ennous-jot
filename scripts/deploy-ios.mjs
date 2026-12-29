@@ -32,6 +32,7 @@ const ipas = () => existsSync(join(APPLE, "build"))
 
 function build() {
   if (!existsSync(APPLE)) throw new Error("There is no iOS project yet: run `npm run ios:init`.");
+  run("node", ["scripts/ios-setup.mjs", "--check"]);
   const started = Date.now() - 1000;
   // Tauri's own export, for development: signed for the team's devices.
   run("npx", ["tauri", "ios", "build", "--export-method", "debugging"], { show: true });
@@ -47,6 +48,13 @@ function checkScene(app) {
   const [scene] = info.UIApplicationSceneManifest?.UISceneConfigurations?.UIWindowSceneSessionRoleApplication ?? [];
   if (scene?.UISceneDelegateClassName !== "TaoSceneDelegate" || !info.UIApplicationSupportsIndirectInputEvents) {
     console.warn("! This build doesn't have the window scene from src-tauri/Info.ios.plist, so a trackpad will scroll sideways in landscape. `npm run ios:init` makes the project again.");
+  }
+}
+
+/** What Shortcuts and Control Center look for in an app. */
+function checkShortcuts(app) {
+  for (const [path, what] of [["Metadata.appintents", "Shortcuts actions"], ["PlugIns/JotControls.appex", "Control Center buttons"]]) {
+    if (!existsSync(join(app, path))) console.warn(`! This build has no ${what} (${path} is missing).`);
   }
 }
 
@@ -83,6 +91,7 @@ function deploy({ device, family, ipa }, dir) {
   const app = readdirSync(join(dir, "Payload")).find((f) => f.endsWith(".app"));
   if (!app) throw new Error(`There is no app in ${from}.`);
   checkScene(join(dir, "Payload", app));
+  checkShortcuts(join(dir, "Payload", app));
   for (const { name, udid } of chosen) {
     console.log(`▸ Installing on ${name}…`);
     devicectl(["device", "install", "app", "--device", udid, join(dir, "Payload", app)], 180);

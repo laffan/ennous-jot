@@ -7,4 +7,4 @@ commands.allow = ["registerListener", "removeListener"]
 
 [default]
 description = "Everything the page needs of the plugin."
-permissions = ["allow-listen", "allow-raise-keyboard", "allow-haptic", "allow-appearance"]
+permissions = ["allow-listen", "allow-raise-keyboard", "allow-haptic", "allow-appearance", "allow-clipboard"]

@@ -9,6 +9,15 @@ import { readFileSync } from "node:fs";
 import JSZip from "jszip";
 import { command, commandP, newest, open, PHONE, row, runAll, SEED, swipe, trackpad } from "./harness.mjs";
 
+/** What is on the clipboard, for this page alone: the browser has one for
+ *  every page. Null is one it may not see. */
+const clipboard = (page, text) => page.evaluate((t) => {
+  navigator.clipboard.readText = async () => {
+    if (t === null) throw new DOMException("No.", "NotAllowedError");
+    return t;
+  };
+}, text);
+
 const tests = {
   async "typing at once makes a doc, and an empty one is never kept"() {
     const page = await open();
@@ -599,6 +608,70 @@ const tests = {
     await page.keyboard.press("Control+Shift+K");
     await page.waitForTimeout(200);
     assert.equal((await page.kept()).items.aaaaaaa2.place, "pinned");
+    return page;
+  },
+
+  async "links from Shortcuts, Control Center and other apps"() {
+    const page = await open({}, { settings: { onOpen: "last", lastItemId: "aaaaaaa2" } });
+    const come = (link) => page.evaluate((l) => __jot.come(l), link);
+    const docs = async () => newest(await page.kept()).map((i) => i.content).sort();
+    await page.waitForFunction(() => __jot.session.openId === "aaaaaaa2");
+
+    // Text, whatever its line endings are.
+    await come(`ennousjot://new?text=${encodeURIComponent("Call the plumber\r\nabout the sink")}`);
+    await page.keyboard.type("!");
+    assert.deepEqual(await docs(), ["Call the plumber\nabout the sink!"]);
+
+    // The clipboard, over a dialog that was left open; and an empty one.
+    await clipboard(page, "From the clipboard");
+    await page.keyboard.press("Control+,");
+    await page.locator(".ui-modal").waitFor();
+    await come("ennousjot://clipboard");
+    assert.equal(await page.locator(".ui-modal").count(), 0);
+    assert.equal(await page.text(), "From the clipboard");
+    await clipboard(page, " ");
+    await come("ennousjot://clipboard");
+    await page.getByText("There is no text on the clipboard.").waitFor();
+    assert.equal(await page.text(), "From the clipboard");
+    await clipboard(page, null);
+    await come("ennousjot://clipboard");
+    await page.getByText("Jot wasn’t allowed to read the clipboard.").waitFor();
+    assert.equal((await docs()).length, 2);
+    await clipboard(page, "And again");
+    await command(page, "from clipboard");
+    await page.waitForFunction(() => __jot.editor.getContent() === "And again");
+
+    // A doc made by an action while no one was looking, opened by its link.
+    await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem("jot.library"));
+      db.items.bbbbbbb9 = { ...db.items.aaaaaaa2, id: "bbbbbbb9", content: "Made by a shortcut", modified: Date.now() };
+      localStorage.setItem("jot.library", JSON.stringify(db));
+    });
+    await come("ennousjot://open?id=bbbbbbb9");
+    assert.equal(await page.text(), "Made by a shortcut");
+    await come("ennousjot://open?id=nothere1");
+    await page.getByText("That item isn’t here any more.").waitFor();
+    await come("https://example.com/new?text=no");
+    assert.equal(await page.text(), "Made by a shortcut");
+    return page;
+  },
+
+  async "coming back by a link isn't also starting something"() {
+    const page = await open(PHONE, { settings: { newAfterMinutes: 0 } });
+    const hide = (hidden) => page.evaluate((h) => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: h });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+    await clipboard(page, "Copied elsewhere");
+    for (const order of ["link first", "page first"]) {
+      await hide(true);
+      if (order === "page first") await hide(false);
+      await page.evaluate(() => __jot.come("ennousjot://clipboard"));
+      if (order === "link first") await hide(false);
+      await page.waitForTimeout(300);
+      assert.equal(await page.text(), "Copied elsewhere", order);
+    }
+    assert.equal(newest(await page.kept()).length, 2);
     return page;
   },
 

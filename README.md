@@ -24,7 +24,27 @@ Items are Ennous's own: docs are Markdown, notebooks are `.ennousnote`, styles a
 
 All of them can be changed in Settings → Shortcuts.
 
-From Shortcuts or another app: `ennousjot://new?text=Some%20text` makes a doc, `ennousjot://notebook` a notebook.
+## Text from elsewhere
+
+On an iPhone or iPad (iOS 17), the Shortcuts app has two actions of Jot's. Both are also there without making a shortcut: in Spotlight, on the Action button, and by voice ("New doc in Jot").
+
+| Action | |
+|---|---|
+| **New Doc** | Makes a doc in the Inbox from the text it is given, and gives a link to it. With **Open When Run** off, Jot stays closed and the shortcut goes on |
+| **New Doc from Clipboard** | Opens Jot at a new doc with what is on the clipboard |
+
+From iOS 18 there are two buttons for Control Center, the Lock Screen and the Action button: **New Doc** and **New Doc from Clipboard**. In Control Center: hold an empty spot, Add a Control, Jot.
+
+iOS shows the clipboard only to an app that is on screen, and asks first when another app put the text there. After the first time, Settings → Apps → Jot → Paste from Other Apps → Allow stops it asking. A shortcut can do without: Get Clipboard, then New Doc with Open When Run off, keeps the clipboard and leaves you where you were, and a shortcut can be a button in Control Center too.
+
+Links do the same for any app, on a Mac as well (in Shortcuts there, with Open URLs):
+
+| Link | |
+|---|---|
+| `ennousjot://new?text=Some%20text` | A doc with the text, or a blank one without |
+| `ennousjot://clipboard` | A doc of what is on the clipboard |
+| `ennousjot://open?id=k3f9a2bc` | An item. This is the link **New Doc** gives |
+| `ennousjot://notebook` | A notebook |
 
 ## Running it
 
@@ -51,11 +71,13 @@ Ennous has to be a build with iCloud as well (`npm run ios:add-icloud` there), f
 ```bash
 export APPLE_DEVELOPMENT_TEAM=ABCDE12345   # your team's id
 npm run ios:init       # makes src-tauri/gen/apple, with iCloud, the icon and the privacy manifest
-npm run ios:open       # once: under Signing & Capabilities, check the team and that both containers are ticked
+npm run ios:open       # once: under Signing & Capabilities, check the team of both targets and that both containers are ticked
 npm run deploy:ios     # build and install; -- --device "Name", or -- --device all
 npm run deploy:iphone  # the same, for the only iPhone, on a cable or Wi-Fi
 npm run deploy:ipad    # Ennous's script: build with pnpm, install on the iPad on this Wi-Fi, check it arrived; -- --dry-run
 ```
+
+The project in `src-tauri/gen/apple` isn't in git. When a pull brings something that belongs in it, the deploy commands say so, and `npm run ios:setup` puts it in and keeps your team.
 
 `npm run tauri ios dev` runs it with live reload. `npm run ios:init -- --no-icloud` makes a project a free Apple ID can sign; items then stay on the device.
 
@@ -100,6 +122,7 @@ The folder is the item's state and the eight characters after `~` are its identi
 | `src-tauri/core/` | The library, iCloud, desks and the mailbox, in plain Rust with tests |
 | `src-tauri/src/` | The commands, the window, the summon shortcut |
 | `src-tauri/tauri-plugin-jot/` | Swift for iOS: the keyboard, haptics, Pencil double tap, news from iCloud |
+| `shortcuts/` | Swift for iOS: the actions in Shortcuts, and the extension with the Control Center buttons. `scripts/ios-shortcuts.mjs` adds them to the Xcode project |
 | [HANDOFF.md](HANDOFF.md) | How an item gets to a desk |
 
 The interface follows Ennous's style guide (`style-guide/README.md` there).

@@ -271,6 +271,16 @@ impl Library {
         self.read(&id)
     }
 
+    /// Text from outside the app, as a Doc in the Inbox. An empty one is
+    /// never kept, wherever it comes from.
+    pub fn take_text(&mut self, text: &str) -> Res<Item> {
+        if text.trim().is_empty() {
+            return Err("There is no text to make a doc of.".into());
+        }
+        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+        Ok(self.create(Kind::Doc, Place::Inbox, "", &text)?.item)
+    }
+
     pub fn write(&mut self, id: &str, content: &str, base: &str) -> Res<Saved> {
         let Some(e) = self.find(id) else { return Ok(Saved::Gone) };
         let now = fs::read(&e.path).map_err(err)?;

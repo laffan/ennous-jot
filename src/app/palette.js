@@ -154,6 +154,7 @@ export function createPalette(state, session, actions, shell) {
       some && (doc ? !!navigator.share : true) && { label: doc || shell.isTouch ? "Share…" : "Export…", group: "This item", also: "share export picture image png jpg pdf notebook save selection", run: actions.share },
 
       { label: "New doc", group: "New", key: s.shortcutNewFile, run: say("new-doc") },
+      { label: "New doc from clipboard", group: "New", also: "paste", run: say("new-from-clipboard") },
       { label: "New notebook", group: "New", key: s.shortcutNewNotebook, also: "draw sketch canvas", run: say("new-notebook") },
 
       doc && mode("Focus mode", state.focusMode, () => state.toggleFocus(), s.shortcutToggleFocus, "sentence dim"),

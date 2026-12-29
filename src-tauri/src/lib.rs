@@ -5,6 +5,8 @@ mod commands;
 #[cfg(desktop)]
 mod desktop;
 mod session;
+#[cfg(target_os = "ios")]
+mod shortcuts;
 
 use session::Session;
 #[cfg(desktop)]
@@ -16,7 +18,7 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
 
-    builder
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
@@ -64,18 +66,25 @@ pub fn run() {
             commands::item_send,
             commands::set_native_background_color,
             commands::set_native_selection_tint,
+            #[cfg(target_os = "ios")]
+            shortcuts::asked,
             #[cfg(desktop)]
             desktop::set_summon_shortcut,
             #[cfg(desktop)]
             desktop::write_binary_file,
         ])
         .build(tauri::generate_context!())
-        .expect("Ennous Jot couldn't start")
-        .run(|_app, _event| {
-            // A click on the Dock icon while the window is closed.
-            #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = _event {
-                desktop::show(_app);
-            }
-        });
+        .expect("Ennous Jot couldn't start");
+
+    // Before the event loop: a shortcut can come first.
+    #[cfg(target_os = "ios")]
+    shortcuts::setup(app.handle());
+
+    app.run(|_app, _event| {
+        // A click on the Dock icon while the window is closed.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = _event {
+            desktop::show(_app);
+        }
+    });
 }

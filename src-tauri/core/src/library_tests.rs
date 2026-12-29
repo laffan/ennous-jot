@@ -37,6 +37,16 @@ fn a_save_from_an_old_text_is_refused_with_the_new_one() {
 }
 
 #[test]
+fn text_from_outside_is_a_doc_and_no_text_is_none() {
+    let (_d, mut lib) = fresh();
+    let item = lib.take_text("Call the plumber\r\nabout\rthe sink").unwrap();
+    assert_eq!((item.kind, item.place, item.title.as_str()), (Kind::Doc, Place::Inbox, "Call the plumber"));
+    assert_eq!(lib.read(&item.id).unwrap().content, "Call the plumber\nabout\nthe sink");
+    assert!(lib.take_text(" \r\n").is_err());
+    assert_eq!(lib.list().len(), 1);
+}
+
+#[test]
 fn moving_keeps_the_time_and_the_id() {
     let (_d, mut lib) = fresh();
     let c = doc(&mut lib, "one");

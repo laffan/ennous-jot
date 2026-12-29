@@ -34,13 +34,34 @@ export async function onPencilTap(fn) {
   await addPluginListener("jot", "double-tap", fn).catch(() => {});
 }
 
-/** `ennousjot://new?text=…`, from a Shortcut or another app. */
+/** One of Jot's links (links.js), opened by another app, or asked for by an
+ *  action or a control on iOS (src-tauri/src/shortcuts.rs). */
 export async function onLink(fn) {
   if (!IN_APP) return;
+  if (isIOS()) {
+    const take = async () => { for (const link of await call("asked") || []) fn(link); };
+    await onNative("asked", take);
+    await take();
+  }
   const { getCurrent, onOpenUrl } = await import("@tauri-apps/plugin-deep-link");
   const first = await getCurrent().catch(() => null);
   if (first) first.forEach(fn);
   await onOpenUrl((urls) => urls.forEach(fn));
+}
+
+/** The text on the clipboard: `{ has, text }`. When there is some that Jot
+ *  may not see, `text` is null. */
+export async function readClipboard() {
+  if (IN_APP && isIOS()) return await call("plugin:jot|clipboard") || { has: false, text: null };
+  try {
+    const text = IN_APP
+      ? await (await import("@tauri-apps/plugin-clipboard-manager")).readText()
+      : await navigator.clipboard.readText();
+    return { has: !!text, text };
+  } catch (e) {
+    // The browser says when it was refused; the plugin only that there is no text.
+    return { has: e?.name === "NotAllowedError", text: null };
+  }
 }
 
 export async function copyText(text) {

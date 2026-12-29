@@ -184,7 +184,8 @@ export function createSession(state, editor, library) {
       }
       if (text) {
         const view = editor.view;
-        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: "input" });
+        const insert = view.state.toText(text); // counts any line ending as one
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert }, selection: { anchor: insert.length }, scrollIntoView: true, userEvent: "input" });
         schedule();
       }
       announce(null);

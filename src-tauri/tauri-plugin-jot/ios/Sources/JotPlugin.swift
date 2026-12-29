@@ -74,6 +74,10 @@ class JotPlugin: Plugin, UIPencilInteractionDelegate {
         }
     }
 
+    @objc public func clipboard(_ invoke: Invoke) throws {
+        Clipboard.read { invoke.resolve($0) }
+    }
+
     @objc public func watch(_ invoke: Invoke) throws {
         struct Args: Decodable { let path: String }
         let path = try invoke.parseArgs(Args.self).path

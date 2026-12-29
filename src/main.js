@@ -10,6 +10,7 @@ import { createActions } from "./app/actions.js";
 import { createCloud } from "./app/cloud.js";
 import { createKeyboardBar } from "./app/keyboard-bar.js";
 import { getLibrary, IN_APP } from "./app/library.js";
+import { createLinks } from "./app/links.js";
 import { onLink, onNative, raiseKeyboard, setNativeAppearance, setSummonShortcut } from "./app/native.js";
 import { createPalette } from "./app/palette.js";
 import { createSession } from "./app/session.js";
@@ -159,13 +160,20 @@ function refresh() {
   return refreshing;
 }
 
-function follow(link) {
-  const url = new URL(link);
-  if (url.protocol !== "ennousjot:") return;
-  const what = url.hostname || url.pathname.replace(/^\/+/, "");
-  if (what === "new") session.newDoc({ text: url.searchParams.get("text") || "" });
-  else if (what === "notebook") void session.newNotebook();
+// ---- Links, from Shortcuts, Control Center and other apps ----
+let came = false;
+const links = createLinks(session, shell, palette, { library: () => opening, refresh });
+/** Whoever comes by a link has said what they came for, and isn't also
+ *  given what the settings start with. */
+function come(link) {
+  came = true;
+  if (away) {
+    away = 0;
+    if (state.runtime.ready) void refresh();
+  }
+  return links.follow(link).catch((e) => console.error("[link]", e));
 }
+state.on("new-from-clipboard", () => void links.fromClipboard());
 
 // ---- The library ----
 if (state.settings.onOpen === "new" || state.ratchetMode) start({ launch: true });
@@ -179,14 +187,14 @@ async function openLibrary() {
     state.receiveSettings(opened.settings, opened.styles);
     state.emit("items-changed");
     cloud.say();
-    if (state.settings.onOpen !== "new" && !state.ratchetMode) start({ launch: true });
+    if (state.settings.onOpen !== "new" && !state.ratchetMode && !came) start({ launch: true });
     await library.onChange(() => void refresh());
   } catch (e) {
     console.error("[library]", e);
     toast(`The library couldn't be opened. ${e?.message || e}`, "error");
   }
 }
-void openLibrary();
+const opening = openLibrary();
 void setSummonShortcut(state.settings.shortcutOpenEditor);
 let summon = state.settings.shortcutOpenEditor;
 state.on("settings-changed", () => {
@@ -194,5 +202,5 @@ state.on("settings-changed", () => {
   summon = state.settings.shortcutOpenEditor;
   void setSummonShortcut(summon);
 });
-void onLink(follow);
-window.__jot = { state, session, editor, shell }; // for the tests
+void onLink(come);
+window.__jot = { state, session, editor, shell, come }; // for the tests
