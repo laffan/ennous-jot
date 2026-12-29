@@ -9,7 +9,7 @@ import { createState } from "./app/app-state.js";
 import { createActions } from "./app/actions.js";
 import { createKeyboardBar } from "./app/keyboard-bar.js";
 import { getLibrary, IN_APP } from "./app/library.js";
-import { onLink, onNative, raiseKeyboard, setSummonShortcut } from "./app/native.js";
+import { onLink, onNative, raiseKeyboard, setNativeAppearance, setSummonShortcut } from "./app/native.js";
 import { createPalette } from "./app/palette.js";
 import { createSession } from "./app/session.js";
 import { installSettings } from "./app/settings-modal.js";
@@ -70,7 +70,11 @@ installIOSChromeRepaint?.(state);
 
 const restyle = () => { applyActiveStyle(state); applyFocusModeOpacity(state); state.emit("theme-changed"); };
 state.on("style-changed", restyle);
-state.on("settings-changed", () => { applyFocusModeOpacity(state); });
+let appearance = null;
+state.on("settings-changed", () => {
+  applyFocusModeOpacity(state);
+  if (state.settings.appearance !== appearance) setNativeAppearance(appearance = state.settings.appearance);
+});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", restyle);
 restyle();
 state.emit("settings-changed");

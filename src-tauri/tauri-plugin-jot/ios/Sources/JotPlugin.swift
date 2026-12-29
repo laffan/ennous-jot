@@ -46,10 +46,10 @@ class JotPlugin: Plugin, UIPencilInteractionDelegate {
         struct Args: Decodable { let kind: String }
         let kind = try invoke.parseArgs(Args.self).kind
         DispatchQueue.main.async {
-            if kind == "success" {
+            if kind == "done" {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             } else {
-                UIImpactFeedbackGenerator(style: kind == "medium" ? .medium : .light).impactOccurred()
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
             }
             invoke.resolve()
         }
@@ -59,9 +59,12 @@ class JotPlugin: Plugin, UIPencilInteractionDelegate {
         struct Args: Decodable {
             let back: String?
             let tint: String?
+            /// "auto" or "fixed"
+            let appearance: String?
         }
         let args = try invoke.parseArgs(Args.self)
         DispatchQueue.main.async { [weak self] in
+            if let appearance = args.appearance { Backdrop.followsSystem = appearance == "auto" }
             if let webView = self?.webView {
                 if let back = args.back.flatMap(UIColor.init(hex:)) { Backdrop.paint(webView, back) }
                 if let tint = args.tint.flatMap(UIColor.init(hex:)) { webView.tintColor = tint }

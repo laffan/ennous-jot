@@ -107,4 +107,4 @@ npm run test:rust      # the library, on any system
 
 The browser tests need Playwright: `npm i --no-save playwright && npx playwright install chromium`, or `JOT_PLAYWRIGHT_MODULE`.
 
-**Not verified here.** This was written without a Mac. The Rust type-checks for macOS and iOS and is tested on Linux; the page is tested in Chromium at Mac, iPad and iPhone sizes. The Swift plugin has not been compiled, nothing has been signed, and two devices have not shared a library over iCloud. Those are the first things to try.
+**Not verified here.** This was written without a Mac. The Rust type-checks for macOS and iOS and is tested on Linux; the page is tested in Chromium at Mac, iPad and iPhone sizes. The Swift plugin type-checks against stand-ins for UIKit, not the real SDK; nothing has been signed, and two devices have not shared a library over iCloud. Those are the first things to try.

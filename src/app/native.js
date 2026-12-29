@@ -15,6 +15,10 @@ export const haptic = (kind = "light") => { if (isIOS()) void call("plugin:jot|h
 /** iOS shows the keyboard only for a tap; this is the app asking for it. */
 export const raiseKeyboard = () => (isIOS() ? call("plugin:jot|raise_keyboard") : undefined);
 
+/** Light or dark from the system, or chosen: what the clock and the
+ *  keyboard go by. */
+export const setNativeAppearance = (appearance) => { if (isIOS()) void call("plugin:jot|appearance", { kind: appearance === "auto" ? "auto" : "fixed" }); };
+
 export const setSummonShortcut = (shortcut) => (isIOS() ? undefined : call("set_summon_shortcut", { shortcut: shortcut || "" }));
 
 export async function onNative(event, fn) {

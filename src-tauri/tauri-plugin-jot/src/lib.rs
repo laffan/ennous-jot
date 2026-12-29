@@ -30,10 +30,17 @@ async fn raise_keyboard<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     ask(&app, "raiseKeyboard", ())
 }
 
-/// A tap under the finger: "light", "medium", "success".
+/// A tap under the finger: "light", or "done".
 #[tauri::command]
 async fn haptic<R: Runtime>(app: AppHandle<R>, kind: String) -> Result<(), String> {
     ask(&app, "haptic", args(&[("kind", Some(kind))]))
+}
+
+/// Whether light and dark are the system's to choose ("auto") or have been
+/// chosen ("fixed").
+#[tauri::command]
+async fn appearance<R: Runtime>(app: AppHandle<R>, kind: String) -> Result<(), String> {
+    ask(&app, "setColors", args(&[("appearance", Some(kind))]))
 }
 
 pub fn set_colors<R: Runtime>(app: &AppHandle<R>, back: Option<String>, tint: Option<String>) -> Result<(), String> {
@@ -52,7 +59,7 @@ fn args(pairs: &[(&'static str, Option<String>)]) -> std::collections::BTreeMap<
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("jot")
-        .invoke_handler(tauri::generate_handler![raise_keyboard, haptic])
+        .invoke_handler(tauri::generate_handler![raise_keyboard, haptic, appearance])
         .setup(|app, _api| {
             #[cfg(target_os = "ios")]
             app.manage(Native::<R>(Some(_api.register_ios_plugin(init_plugin_jot)?)));
