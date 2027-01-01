@@ -27,6 +27,7 @@ export function createSidebar(state, session, actions, shell) {
   let found = null; // id → the line that matches, once the library has looked
   let lit = false; // whether the open item shows what matched
   let typed = null; // the open Doc's title as it is being written
+  let later = null; // a drawing of the list that waits for a swiped row
 
   el.innerHTML = `
     <header class="jot-side-head" data-tauri-drag-region>
@@ -71,7 +72,8 @@ export function createSidebar(state, session, actions, shell) {
   }
 
   function render() {
-    if (swipe?.busy) { setTimeout(render, 250); return; }
+    clearTimeout(later);
+    if (swipe?.busy) { later = setTimeout(render, 250); return; }
     const items = shown();
     const top = list.scrollTop;
     const pinned = query ? [] : items.filter((i) => i.place === "pinned");
@@ -126,10 +128,10 @@ export function createSidebar(state, session, actions, shell) {
   const swipe = installRowSwipe(list, (row) => {
     const item = itemOf(row);
     const to = (label, icon, where, danger = false) => ({ label, icon, danger, run: () => actions.move(item, where) });
-    if (item.place === "trash") return { left: { label: "Delete", icon: icons.TRASH, danger: true, run: () => { render(); actions.remove(item); } }, right: to("Inbox", icons.INBOX, "inbox") };
-    if (item.place === "archive") return { left: to("Trash", icons.TRASH, "trash", true), right: to("Inbox", icons.INBOX, "inbox") };
+    if (item.place === "trash") return { left: [{ label: "Delete", icon: icons.TRASH, danger: true, run: () => { render(); actions.remove(item); } }], right: to("Inbox", icons.INBOX, "inbox") };
+    if (item.place === "archive") return { left: [to("Trash", icons.TRASH, "trash", true)], right: to("Inbox", icons.INBOX, "inbox") };
     return {
-      left: to("Archive", icons.ARCHIVE, "archive"),
+      left: [to("Archive", icons.ARCHIVE, "archive"), to("Trash", icons.TRASH, "trash", true)],
       right: { label: item.place === "pinned" ? "Unpin" : "Pin", icon: icons.PIN, run: () => actions.togglePin(item) },
     };
   });

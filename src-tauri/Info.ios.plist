@@ -19,7 +19,8 @@
   <array>
     <string>ennouswriter</string>
   </array>
-  <!-- Status bar text follows the style, through the view controller. -->
+  <!-- Whether there is a status bar, and its text's colour, are asked of the
+       view controller (StatusBar.swift, Backdrop.swift). -->
   <key>UIViewControllerBasedStatusBarAppearance</key>
   <true/>
   <!-- On an iPad in landscape, a trackpad scrolled across when it should

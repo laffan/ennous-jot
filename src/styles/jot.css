@@ -126,10 +126,20 @@ html.mac .jot-side-head { padding-top: 38px; }
   position: absolute; left: 8px; right: 8px; display: flex; align-items: center; gap: 8px; padding: 0 18px;
   border-radius: var(--ui-radius); background: var(--ui-field); color: var(--ui-ink-2); font-weight: 600;
 }
-.jot-row-under[data-dir="left"] { justify-content: flex-end; }
 .jot-row-under svg { width: 20px; height: 20px; }
-.jot-row-under.is-far { background: var(--ui-ink); color: var(--bg); }
-.jot-row-under.is-far.is-danger { background: var(--ui-danger, #c4262e); color: var(--ui-on-danger, #fff); }
+/* To the left, what there is to do: the first of it by the edge. Pulled far
+   enough, or pressed, one of them has all the room. */
+.jot-row-under[data-dir="left"] { left: auto; flex-direction: row-reverse; gap: 0; padding: 0; overflow: hidden; }
+.jot-row-under > button {
+  display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 0; height: 100%; padding: 0; overflow: hidden; border: 0; background: none;
+  font-size: 11px; font-weight: 600; white-space: nowrap; transition: flex-grow 180ms ease-out;
+}
+.jot-row-under > button + button { box-shadow: inset -1px 0 var(--ui-line); }
+.jot-row-under > .is-danger { color: var(--ui-danger, #c4262e); }
+.jot-row-under.is-far > button:not(.is-it) { flex-grow: 0; }
+.jot-row-under.is-far:not([data-dir="left"]), .jot-row-under.is-far > .is-it { background: var(--ui-ink); color: var(--bg); }
+.jot-row-under.is-far > .is-it.is-danger { background: var(--ui-danger, #c4262e); color: var(--ui-on-danger, #fff); }
 .jot-empty-trash { display: block; margin: 12px auto 0; }
 
 .jot-side-foot { flex: none; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px var(--safe-bottom); }
@@ -140,6 +150,7 @@ html:not(.narrow) .jot-side-foot > [data-do="new-doc"] { display: none; }
 /* ---- The palette ---- */
 
 .jot-palette-back { position: fixed; inset: 0; z-index: var(--z-popover); display: flex; align-items: flex-start; justify-content: center; padding: min(16vh, 140px) 16px 16px; background: rgb(0 0 0 / .18); }
+.jot-palette-back.is-light { background: rgb(0 0 0 / .06); }
 .jot-palette { display: flex; flex-direction: column; gap: 6px; width: min(440px, 100%); max-height: min(60vh, 520px); padding: 8px; }
 .jot-palette { outline: none; }
 .jot-palette-head { flex: none; display: flex; align-items: center; gap: 4px; }
@@ -168,7 +179,10 @@ html:not(.narrow) .jot-side-foot > [data-do="new-doc"] { display: none; }
 /* The cross closes it; the button is for Escape to press. */
 .jot-settings > .ui-dialog-foot { display: none; }
 .jot-settings [data-tabs] { margin-left: auto; }
-.jot-settings-page { height: 100%; overflow-y: auto; margin-right: -12px; padding: 0 12px 12px 0; }
+/* What scrolls goes out to the dialog's edge, so the scrollbar is beside the
+   switches and not over them. A pointer on it makes it 16px wide. */
+.jot-settings { --edge: 20px; }
+.jot-settings-page { height: 100%; overflow-y: auto; margin-right: calc(-1 * var(--edge)); padding: 0 var(--edge) 12px 0; }
 /* A group's name is the size of its rows. What sets it apart is its weight,
    the room above it and the full line under; the rows' own lines are faint. */
 .jot-settings-page :is(.ui-section, .style-section) { margin-top: 28px; }
@@ -188,7 +202,7 @@ html:not(.narrow) .jot-side-foot > [data-do="new-doc"] { display: none; }
 [data-theme="dark"] .jot-style-cards .is-light, [data-theme="light"] .jot-style-cards .is-dark { display: none; }
 .jot-style-tools { flex: none; display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--ui-line); padding-top: 8px; }
 .jot-style-tools > .ui-label { flex: 1; font-weight: 700; }
-.jot-style-form { flex: 1; padding: 0 0 12px; }
+.jot-style-form { flex: 1; margin-right: calc(-1 * var(--edge)); padding: 0 var(--edge) 12px 0; }
 
 /* What a refresh from iCloud would bring. */
 .jot-cloud-list { max-height: 260px; margin: 12px 0; padding: 0; overflow-y: auto; border-block: 1px solid var(--ui-line); overscroll-behavior: contain; list-style: none; }

@@ -60,7 +60,7 @@ html.narrow.keyboard-up .ui-modal > .ui-dialog { padding-bottom: 18px; }
 html.narrow .ui-dialog-foot .ui-button { flex: 1; height: 46px; }
 @keyframes jot-sheet-up { from { transform: translateY(100%); } }
 
-html.narrow .jot-settings { height: min(78%, 640px) !important; }
+html.narrow .jot-settings { --edge: 18px; height: min(78%, 640px) !important; }
 /* Styles are chosen by what they do to the page above. */
 html.narrow .jot-settings:has(.is-styles) { height: 56% !important; }
 html.narrow .jot-settings .ui-dialog-head { flex-wrap: wrap; gap: 8px; }

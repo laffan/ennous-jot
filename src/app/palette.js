@@ -28,15 +28,18 @@ export function createPalette(state, session, actions, shell) {
     if (!up) return;
     const { back, before, finger } = up;
     up = null;
+    state.previewStyle();
     letGo(back);
     back.remove();
     if (before?.isConnected && !finger) before.focus({ preventScroll: true });
   }
 
   /**
-   * @param {{ placeholder: string, rows: Row[] | Promise<Row[]>, find?: (query: string) => Row[], from?: () => void }} step
-   *   A row is `{ label, group, key, hint, current, more, run }`; `more`
-   *   keeps the palette open, for a row that asks something else.
+   * @param {{ placeholder: string, rows: Row[] | Promise<Row[]>, find?: (query: string) => Row[], from?: () => void, light?: boolean }} step
+   *   `light` dims the page less, where the page is what to look at.
+   *   A row is `{ label, group, key, hint, current, more, style, run }`;
+   *   `more` keeps the palette open, for a row that asks something else, and
+   *   the page is drawn in `style` while the row is lit.
    */
   function show(step) {
     if (!up) {
@@ -52,7 +55,8 @@ export function createPalette(state, session, actions, shell) {
       back.addEventListener("click", (e) => { if (pressed && e.target === back) close(); });
       if (up.finger) document.activeElement?.blur?.();
     } else letGo(up.back);
-    const { finger } = up;
+    up.back.classList.toggle("is-light", !!step.light);
+    let { finger } = up;
     const head = up.back.querySelector(".jot-palette-head");
     const list = up.back.querySelector(".jot-palette-list");
     head.innerHTML = `${step.from ? iconButton(ICON_CHEVRON_LEFT, "Back") : ""}<input class="ui-field" type="search" placeholder="${step.placeholder}" aria-label="${step.placeholder}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" />`;
@@ -98,6 +102,7 @@ export function createPalette(state, session, actions, shell) {
         b.setAttribute("aria-current", String(i === at && !finger));
         if (i === at && scroll) b.scrollIntoView({ block: "nearest" });
       });
+      state.previewStyle(finger ? undefined : rows[at]?.style);
     }
     function run(i) {
       const row = rows[i];
@@ -110,7 +115,8 @@ export function createPalette(state, session, actions, shell) {
     list.onclick = (e) => { const b = e.target.closest("button"); if (b) run(+b.dataset.i); };
     list.onpointermove = (e) => {
       const b = e.pointerType === "mouse" && e.target.closest("button");
-      if (b && +b.dataset.i !== at) { at = +b.dataset.i; light(false); }
+      // A trackpad on an iPad, which opened this with what passes for a finger.
+      if (b && (finger || +b.dataset.i !== at)) { finger = false; at = +b.dataset.i; light(false); }
     };
     up.back.onkeydown = (e) => {
       const step1 = { ArrowDown: 1, ArrowUp: -1 }[e.key];
@@ -200,9 +206,10 @@ export function createPalette(state, session, actions, shell) {
   const stylesStep = () => ({
     placeholder: "Style",
     from: commandsStep,
+    light: true,
     rows: [
-      { label: "Default", current: !state.settings.activeStyleId, run: () => useStyle(null) },
-      ...state.settings.styles.map((s) => ({ label: s.name, current: s.id === state.settings.activeStyleId, run: () => useStyle(s.id) })),
+      ...[{ id: null, name: "Default" }, ...state.settings.styles]
+        .map((s) => ({ label: s.name, style: s.id, current: s.id === state.chosenStyleId(), run: () => useStyle(s.id) })),
       { label: "Edit this style…", group: "Styles", run: () => state.emit("open-settings", "styles") },
       { label: "Import a style…", group: "Styles", run: () => void importStyle() },
     ],

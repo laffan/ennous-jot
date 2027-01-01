@@ -85,7 +85,7 @@ export async function trackpad(page, id, by, { down = 0, glide = [] } = {}) {
       document.elementFromPoint(x, y).dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, clientX: x, clientY: y, bubbles: true, cancelable: true }));
       await new Promise((r) => { setTimeout(r, 14); });
     }
-  }, { x: box.x + box.width / 2, y: box.y + box.height / 2, steps: [...Array.from({ length: 10 }, () => [-by / 10, down / 10]), ...glide.map((g) => [g, 0])] });
+  }, { x: Math.max(20, box.x + box.width / 2), y: box.y + box.height / 2, steps: [...Array.from({ length: 10 }, () => [-by / 10, down / 10]), ...glide.map((g) => [g, 0])] });
 }
 
 /** Run them, a few at a time: each has a page of its own. */

@@ -31,6 +31,10 @@ export function createState({ builtInStyles = [], save = async () => {} } = {}) 
     return copy([...builtInStyles.filter((s) => !taken.has(s.id)), ...mine]);
   }
 
+  /** The style that was chosen, or null for the Default: it may be gone. */
+  const chosenIn = (s) => (s.styles.some((x) => x.id === s.globalStyleId) ? s.globalStyleId : null);
+  let trying = null;
+
   const state = {
     settings: {},
     /** "doc" | "notebook" */
@@ -75,6 +79,7 @@ export function createState({ builtInStyles = [], save = async () => {} } = {}) 
         if (key === "styles") {
           Object.assign(forStyles, stylesPatch(value));
         } else if (key === "activeStyleId") {
+          clearTimeout(trying);
           state.settings.activeStyleId = value;
         } else if (DEVICE.has(key)) {
           device[key] = value;
@@ -111,6 +116,25 @@ export function createState({ builtInStyles = [], save = async () => {} } = {}) 
       assemble();
       state.emit("settings-changed");
       state.emit("style-changed");
+    },
+
+    chosenStyleId: () => chosenIn(state.settings),
+    /** Show a style without choosing it, and without an id the chosen one
+     *  again. `activeStyleId` is only what is drawn, so there is nothing to
+     *  keep or to put back. It waits a moment: a pointer on its way down a
+     *  list would have every style in it drawn. */
+    previewStyle(id = state.chosenStyleId()) {
+      clearTimeout(trying);
+      trying = setTimeout(() => {
+        if (state.settings.activeStyleId === id) return;
+        state.settings.activeStyleId = id;
+        // A style whose caret can't light the campfire puts it out. One that
+        // is only being looked at doesn't.
+        const { campfire } = state.runtime;
+        state.runtime.campfire = false;
+        state.emit("style-changed");
+        state.runtime.campfire = campfire;
+      }, 60);
     },
 
     getDeskGlobalStyleId: () => state.settings.globalStyleId || null,
@@ -170,7 +194,7 @@ export function createState({ builtInStyles = [], save = async () => {} } = {}) 
     const s = { ...defaults, ...synced };
     for (const key of DEVICE) if (key in device) s[key] = device[key];
     s.styles = allStyles();
-    s.activeStyleId = s.styles.some((x) => x.id === s.globalStyleId) ? s.globalStyleId : null;
+    s.activeStyleId = chosenIn(s);
     state.settings = s;
   }
   assemble();

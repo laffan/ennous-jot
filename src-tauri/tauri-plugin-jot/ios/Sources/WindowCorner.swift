@@ -21,16 +21,8 @@ enum WindowCorner {
     }
 
     private static func letGo() {
-        let setter = NSSelectorFromString("setPrefersHomeIndicatorAutoHidden:")
-        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-            for window in scene.windows {
-                // The keyboard's window, and others of the system's, have no such setter.
-                guard let root = window.rootViewController, root.responds(to: setter),
-                    !root.prefersHomeIndicatorAutoHidden
-                else { continue }
-                typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
-                unsafeBitCast(root.method(for: setter), to: Setter.self)(root, setter, true)
-            }
+        for (_, root) in Tao.windows() where !root.prefersHomeIndicatorAutoHidden {
+            Tao.set("setPrefersHomeIndicatorAutoHidden:", true, on: root)
         }
     }
 }

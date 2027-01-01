@@ -6,10 +6,11 @@ Items are Ennous's own: docs are Markdown, notebooks are `.ennousnote`, styles a
 
 ## What is in it
 
-- **The list:** Inbox, with pinned items on top; Archive; Trash. Swipe a row to archive or pin it, with a finger or on a trackpad; hold it, or right-click, for the rest. Search looks in the text as well: each row shows the line that matched, and the item opens at it with the matches lit. Pressing the open row goes on to the next one.
+- **The list:** Inbox, with pinned items on top; Archive; Trash. Swipe a row to the left for Archive and Trash, or all the way to archive it, and to the right to pin it, with a finger or on a trackpad; hold it, or right-click, for the rest. Search looks in the text as well: each row shows the line that matched, and the item opens at it with the matches lit. Pressing the open row goes on to the next one.
 - **Docs:** Ennous's editor with its shortcuts, focus mode, Zen Focus, Campfire Cursor, typewriter scrolling, Ratchet and private mode. Their options are in Settings → Editor. ⌘ tapped three times lights the campfire and puts it out.
 - **Notebooks:** Ennous's canvas and toolbar with one brush and one highlighter, and without split, grab, bookmarks and layers. **Share…** in the palette (**Export…** on a Mac) makes a PNG, JPG, PDF or `.ennousnote` of what is selected, what is on screen, or everything.
-- **Styles:** choose, import, duplicate; edit text, headings and caret. Whatever else a style has (background, effects) is drawn, and is edited in Ennous.
+- **Styles:** choose, import, duplicate; edit text, headings and caret. The page shows a style while the pointer is on it, in the palette and in Settings. Whatever else a style has (background, effects) is drawn, and is edited in Ennous.
+- **No status bar** on an iPhone or iPad. A pointer at the top of the window brings it back. A window that doesn't fill the iPad's screen keeps its own, with the buttons that close and resize it.
 - **The palette** (⌘P, or the middle button on a phone) has every command, and finds items.
 
 | | |
@@ -121,7 +122,7 @@ The folder is the item's state and the eight characters after `~` are its identi
 | `src/notebook/notes-canvas.ts`, `ui/toolbar.ts` | The notebook around Ennous's canvas |
 | `src-tauri/core/` | The library, iCloud, desks and the mailbox, in plain Rust with tests |
 | `src-tauri/src/` | The commands, the window, the summon shortcut |
-| `src-tauri/tauri-plugin-jot/` | Swift for iOS: the keyboard, haptics, Pencil double tap, news from iCloud |
+| `src-tauri/tauri-plugin-jot/` | Swift for iOS: the keyboard, haptics, Pencil double tap, the status bar, news from iCloud |
 | `shortcuts/` | Swift for iOS: the actions in Shortcuts, and the extension with the Control Center buttons. `scripts/ios-shortcuts.mjs` adds them to the Xcode project |
 | [HANDOFF.md](HANDOFF.md) | How an item gets to a desk |
 

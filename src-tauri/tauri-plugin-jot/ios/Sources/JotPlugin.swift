@@ -24,6 +24,7 @@ class JotPlugin: Plugin, UIPencilInteractionDelegate {
         updates.changed = { [weak self] in self?.trigger("library-changed", data: [:]) }
         KeyboardFocus.install()
         WindowCorner.install()
+        StatusBar.install()
         DispatchQueue.main.async {
             AccessoryBar.hide(in: webview)
             KeyboardFocus.claimAtLoad(webview)

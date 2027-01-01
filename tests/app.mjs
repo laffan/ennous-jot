@@ -308,10 +308,44 @@ const tests = {
     const page = await open(PHONE);
     await page.tap('#bar [data-do="toggle-sidebar"]');
     await page.waitForTimeout(350);
+    const place = async (id) => { await page.waitForTimeout(350); return (await page.db()).items[id].place; };
+    const options = page.locator(".jot-row-under > button");
     await swipe(page, "aaaaaaa3", -40);
-    assert.equal((await page.db()).items.aaaaaaa3.place, "inbox");
-    await swipe(page, "aaaaaaa3", -240);
-    assert.equal((await page.db()).items.aaaaaaa3.place, "archive");
+    assert.equal(await place("aaaaaaa3"), "inbox");
+    assert.equal(await options.count(), 0);
+    // Further, and what there is to do stays; all the way, and it is done.
+    await swipe(page, "aaaaaaa3", -110);
+    assert.deepEqual(await options.allInnerTexts(), ["Archive", "Trash"]);
+    // By the edge is the one a long swipe does.
+    const [archive, trash] = await Promise.all([0, 1].map((i) => options.nth(i).boundingBox()));
+    assert.ok(archive.x > trash.x);
+    // A press elsewhere shuts it, and opens nothing: on another row, or on its own.
+    for (const at of ["aaaaaaa2", "aaaaaaa3"]) {
+      const { x, y } = await page.item(at).boundingBox();
+      await page.touchscreen.tap(Math.max(x, 0) + 30, y + 20);
+      await page.waitForTimeout(300);
+      assert.equal(await options.count(), 0);
+      assert.ok(await page.evaluate(() => __jot.shell.sidebarShown() && !__jot.session.openId));
+      await swipe(page, "aaaaaaa3", -110);
+      assert.equal(await options.count(), 2);
+    }
+    // The list is drawn again behind it only once it is shut.
+    await page.evaluate(() => __jot.state.emit("items-changed"));
+    assert.equal(await options.count(), 2);
+    // Pulled back, it shuts.
+    await swipe(page, "aaaaaaa3", 100);
+    assert.equal(await options.count(), 0);
+    assert.equal(await place("aaaaaaa3"), "inbox");
+    await swipe(page, "aaaaaaa3", -110);
+    await options.getByText("Trash").tap();
+    assert.equal(await place("aaaaaaa3"), "trash");
+    await swipe(page, "aaaaaaa1", -110);
+    await options.getByText("Archive").tap();
+    assert.equal(await place("aaaaaaa1"), "archive");
+    await swipe(page, "aaaaaaa2", -240);
+    assert.equal(await place("aaaaaaa2"), "archive");
+    await page.evaluate(() => __jot.session.place("aaaaaaa2", "inbox"));
+    await page.waitForTimeout(300);
     await swipe(page, "aaaaaaa2", 240);
     assert.equal((await page.db()).items.aaaaaaa2.place, "pinned");
     await page.item("aaaaaaa2").tap();
@@ -323,18 +357,28 @@ const tests = {
     const page = await open();
     const place = async (id) => { await page.waitForTimeout(450); return (await page.db()).items[id].place; };
     // Short: shown while it lasts, and nothing comes of it.
-    await trackpad(page, "aaaaaaa3", -50);
+    await trackpad(page, "aaaaaaa3", -40);
     assert.match(await page.locator(".jot-row-under").innerText(), /Archive/);
     assert.equal(await place("aaaaaaa3"), "inbox");
     assert.equal(await page.locator(".jot-row-under").count(), 0);
     // Out past the mark and back again.
-    await trackpad(page, "aaaaaaa3", -150);
-    await trackpad(page, "aaaaaaa3", 130);
+    await trackpad(page, "aaaaaaa3", -240);
+    await trackpad(page, "aaaaaaa3", 220);
     assert.equal(await place("aaaaaaa3"), "inbox");
+    // Further, and it stays open; the coasting takes it no further.
+    await trackpad(page, "aaaaaaa3", -100, { glide: Array.from({ length: 40 }, (_, i) => 9 * 0.95 ** i) });
+    assert.equal(await place("aaaaaaa3"), "inbox");
+    assert.equal(await page.locator(".jot-row-under > button").count(), 2);
+    // A click on its row shuts it, and doesn't open the item.
+    const shut = await page.item("aaaaaaa3").boundingBox();
+    await page.mouse.click(shut.x + shut.width - 20, shut.y + 20);
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator(".jot-row-under").count(), 0);
+    assert.ok(await page.evaluate(() => !__jot.session.openId));
     // Down the list, however it wavers.
     await trackpad(page, "aaaaaaa3", -90, { down: 200 });
     assert.equal(await place("aaaaaaa3"), "inbox");
-    await trackpad(page, "aaaaaaa3", -150);
+    await trackpad(page, "aaaaaaa3", -220);
     assert.equal(await place("aaaaaaa3"), "archive");
     // Done while it is still coasting, and the coasting takes no other row.
     await trackpad(page, "aaaaaaa2", 150, { glide: Array.from({ length: 40 }, (_, i) => -14 * 0.9 ** i) });
@@ -581,6 +625,82 @@ const tests = {
     await command(page, "private");
     assert.ok(await page.evaluate(() => __jot.state.privateMode));
     return page;
+  },
+
+  async "a style is previewed while it is pointed at, and only then"() {
+    const page = await open({ colorScheme: "light" });
+    await page.item("aaaaaaa2").click();
+    await page.waitForFunction(() => __jot.session.openId === "aaaaaaa2");
+    const look = async () => {
+      await page.waitForTimeout(250);
+      return page.evaluate(() => ({ bg: getComputedStyle(document.documentElement).getPropertyValue("--bg"), font: getComputedStyle(document.querySelector("#editor-container .cm-content")).fontFamily }));
+    };
+    const chosen = () => page.evaluate(() => JSON.parse(localStorage.getItem("jot.settings") || "{}").globalStyleId ?? null);
+    // With the campfire lit, which a style with the system's caret can't have.
+    await page.evaluate(() => { __jot.state.settings.styles.forEach((s) => { s.cursorMode = "system"; s.blockCursor = false; }); });
+    await command(page, "campfire");
+    const plain = await look();
+    const paper = page.locator(".jot-palette-list button", { hasText: "Typewriter Paper" });
+    const toStyles = () => command(page, "style");
+    await toStyles();
+    await paper.hover();
+    const papery = await look();
+    assert.notEqual(papery.bg, plain.bg);
+    assert.notEqual(papery.font, plain.font);
+    assert.match(await page.locator(".jot-palette-list button", { hasText: "In use" }).innerText(), /^Default/);
+    // On to a row that is no style, back a step, and away.
+    await page.locator(".jot-palette-list button", { hasText: "Edit this style" }).hover();
+    assert.deepEqual(await look(), plain);
+    await page.keyboard.press("ArrowUp");
+    assert.deepEqual(await look(), papery);
+    await page.keyboard.press("Escape");
+    assert.deepEqual(await look(), plain);
+    await page.keyboard.press("Escape");
+    await toStyles();
+    await paper.hover();
+    await look();
+    await page.mouse.click(5, 690);
+    assert.deepEqual(await look(), plain);
+    assert.equal(await chosen(), null);
+    assert.ok(await page.evaluate(() => __jot.state.runtime.campfire), "looking at a style puts no campfire out");
+    // Settings: the same, and the form stays the chosen one's.
+    await page.keyboard.press("Control+,");
+    await page.locator('[data-tabs] [data-value="styles"]').click();
+    const card = page.locator(".jot-style-cards .style-card", { hasText: "Typewriter Paper" });
+    await card.hover();
+    assert.deepEqual(await look(), papery);
+    assert.equal(await page.locator(".jot-style-tools .ui-label").innerText(), "Default");
+    await page.locator(".jot-style-tools .ui-label").hover();
+    assert.deepEqual(await look(), plain);
+    await card.hover();
+    await look();
+    await page.keyboard.press("Escape");
+    assert.deepEqual(await look(), plain);
+    assert.equal(await chosen(), null);
+    // And chosen, it stays.
+    await toStyles();
+    await paper.click();
+    assert.deepEqual(await look(), papery);
+    assert.equal(await chosen(), "preset_typewriter-paper");
+    return page;
+  },
+
+  async "settings: nothing is under the scrollbar"() {
+    for (const how of [{}, PHONE]) {
+      const page = await open(how);
+      await page.evaluate(() => __jot.state.emit("open-settings"));
+      for (const tab of ["general", "editor", "styles", "shortcuts"]) {
+        await page.locator(`[data-tabs] [data-value="${tab}"]`).click();
+        const rooms = await page.evaluate(() => [...document.querySelectorAll(".jot-settings .ui-row-control")].map((control) => {
+          let scroller = control.parentElement;
+          while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+          return scroller.getBoundingClientRect().right - control.getBoundingClientRect().right;
+        }));
+        assert.ok(rooms.length && Math.min(...rooms) >= 16, `${tab}: ${Math.min(...rooms)}`);
+      }
+      if (how === PHONE) return page;
+      await page.context().close();
+    }
   },
 
   async "settings: a style, a shortcut, and both on the next launch"() {

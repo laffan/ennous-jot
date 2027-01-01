@@ -1,8 +1,8 @@
 /**
  * Styles, in Settings: pick one, bring one in from Ennous, and change its
- * text, headings and caret. The page behind is the preview. Colours,
- * backgrounds and effects are Ennous's to edit; a style that has them is
- * drawn with them here.
+ * text, headings and caret. The page behind is the preview, of a style a
+ * mouse is over as well. Colours, backgrounds and effects are Ennous's to
+ * edit; a style that has them is drawn with them here.
  */
 import { button, installSliderFill } from "../ui/controls.js";
 import { ICON_MORE, iconButton } from "../ui/icons.js";
@@ -17,7 +17,7 @@ import { draftOf, mountStyleForm } from "../sidebar/style-modal.js";
 const DEFAULT = "__default__";
 
 export function mountStyles(page, state, palette) {
-  const activeId = () => state.settings.activeStyleId || DEFAULT;
+  const activeId = () => state.chosenStyleId() || DEFAULT;
   let form = null;
   page.innerHTML = `<div class="jot-style-cards"></div>
     <div class="jot-style-tools"><h3 class="ui-label"></h3>${button("Import…", { kind: "quiet", attrs: { "data-import": true } })}${iconButton(ICON_MORE, "Style actions", { attrs: "data-actions" })}</div>
@@ -41,6 +41,11 @@ export function mountStyles(page, state, palette) {
 
   const choose = (id) => { form?.close(); form = null; palette.useStyle(id === DEFAULT ? null : id); draw(); };
   cards.addEventListener("click", (e) => { const id = e.target.closest(".style-card")?.dataset.id; if (id && id !== activeId()) choose(id); });
+  cards.addEventListener("pointerover", (e) => {
+    const id = e.pointerType === "mouse" && e.target.closest(".style-card")?.dataset.id;
+    if (id) state.previewStyle(id === DEFAULT ? null : id);
+  });
+  cards.addEventListener("pointerleave", () => state.previewStyle());
   cards.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.target.click(); } });
   page.querySelector("[data-import]").addEventListener("click", async () => { form?.flush(); await palette.importStyle(); if (page.isConnected) draw(); });
 
@@ -76,5 +81,5 @@ export function mountStyles(page, state, palette) {
   installSliderFill(page);
   draw();
   cards.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
-  return () => { form?.close(); stopPickers?.(); };
+  return () => { state.previewStyle(); form?.close(); stopPickers?.(); };
 }
